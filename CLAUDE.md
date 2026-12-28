@@ -27,7 +27,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 | а | Laptop: daemon, 3 modes, clipboard auto-clear, popup (GNOME extension), `otp` CLI + menu, autostart | done |
 | б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
 | в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | done |
-| г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | next |
+| г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | built, testing on the phone |
 | ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | |
 | д | macOS preparation: platform layer for clipboard/popup/autostart | |
 | — | Final README: install, pairing, modes, pause, removal | |
@@ -101,7 +101,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 - Build: `android/build.sh` → `android/dist/otp-bridge.apk` (signed release, R8, ~4 MB).
   The signing key lives in `~/.local/share/otp-bridge/android/` (`release.jks` +
   `keystore.properties`, 0600). Losing it only means: uninstall the app and pair again.
-- Tests: `cd android && ./gradlew :core:test` (16 tests incl. ~60 detector messages).
+- Tests: `cd android && ./gradlew :core:test` (18 tests incl. ~70 detector messages).
 - Phone storage: SharedPreferences `otpbridge` (laptops JSON, `seq`, `active`); phone secret
   key wrapped with an Android Keystore AES-256-GCM key; backups/device transfer disabled.
 - Delivery: one `seq` per code (shared by all laptops), last-known host first, then NSD
@@ -118,6 +118,25 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   should offer Messages as a notification source to catch codes sent via RCS.
 - adb over Wi-Fi drops when Wireless debugging is turned off or the phone sleeps;
   `otp phone update/check` reconnect automatically via adb mDNS when it is on again.
+- **Notification sources (stage г):** `notify/CodeListener` (NotificationListenerService)
+  reads only apps ticked in *Code sources* (`Store.sourceApps`; the visible list is
+  `listed_apps`, pre-filled with installed messengers/mail/banks from `AppSources.SUGGESTED`).
+  SMS is a separate switch (`smsEnabled`). Texts checked: latest MessagingStyle message, big
+  text, text, last inbox line — each prefixed with the title. Group summaries, ongoing,
+  >2-min-old and own notifications are skipped. The source label sent is the app name.
+- **Hidden codes:** verified in AOSP (android16 `NotificationManagerService
+  .isAppTrustedNotificationListenerService`): the app-op
+  `RECEIVE_SENSITIVE_NOTIFICATIONS` = allow is enough (no manifest permission), but trust is
+  computed only when notification access is enabled/connected → `otp phone setup` allows the
+  app-op, then `cmd notification disallow_listener` + `allow_listener` (also turns access on
+  without the Settings UI / "restricted settings"). Redacted notifications are detected by
+  comparing the text with the system string `redacted_notification_message`; the app then
+  warns. The app reads the app-op with `AppOpsManager.unsafeCheckOpNoThrow`.
+- **Dismissal** (`dismissAfterSend`, default off): after ≥1 laptop acked, cancel that
+  notification; for SMS, the listener removes the SMS app's notification whose text contains
+  the code digits (grouped digits allowed, retried for 5 s).
+- SMS + Messages notification with the same code: sent once (90 s duplicate window).
+- App version 0.2.0 (versionCode 2) adds notifications.
 - `otp phone setup|update|check` drives adb over Wi-Fi (Wireless debugging);
   `install.sh` stores the project path in `~/.local/state/otp-bridge/source-dir` so the
   laptop can build the APK.
