@@ -34,6 +34,7 @@ from otp_bridge.protocol import (
 
 TIMEOUT = 3
 CONFIRM_TIMEOUT = 130
+DEFAULT_RELAY = "https://ntfy.sh"
 
 
 class PhoneError(RuntimeError):
@@ -52,6 +53,7 @@ class Laptop:
     hosts: list[str]
     port: int
     topic: str
+    relay: str = DEFAULT_RELAY
 
     @property
     def raw_key(self) -> bytes:
@@ -109,7 +111,8 @@ class FakePhone:
             raise PhoneError(_explain(status, body))
         welcome = open_sealed(self.key, PublicKey(link.laptop_key), body)
         laptop = Laptop(link.laptop_id, welcome.get("name", link.name), b64e(link.laptop_key),
-                        _hosts_first(used, link.hosts), link.port, welcome.get("topic", link.topic))
+                        _hosts_first(used, link.hosts), link.port, welcome.get("topic", link.topic),
+                        welcome.get("relay", DEFAULT_RELAY))
         self._remember(laptop)
         return laptop
 
@@ -138,7 +141,7 @@ class FakePhone:
             raise PhoneError(_explain(status, body))
         welcome = open_sealed(self.key, PublicKey(laptop_key), body)
         laptop = Laptop(welcome["id"], welcome.get("name", "Laptop"), b64e(laptop_key), [host],
-                        int(welcome.get("port", port)), welcome.get("topic", ""))
+                        int(welcome.get("port", port)), welcome.get("topic", ""), welcome.get("relay", DEFAULT_RELAY))
         self._remember(laptop)
         return laptop
 
@@ -167,13 +170,37 @@ class FakePhone:
             return Outcome(laptop.name, True, f"accepted ({ack.get('result')})")
         return Outcome(laptop.name, False, _explain(status, body))
 
-    def send(self, code: str, source: str, age: int = 0, discovered: dict[str, list[str]] | None = None
-             ) -> list[Outcome]:
+    def deliver_relay(self, laptop: Laptop, envelope: dict) -> Outcome:
+        """Post the same encrypted envelope to the laptop's ntfy topic (no receipt comes back)."""
+        if not laptop.topic:
+            return Outcome(laptop.name, False, "no relay topic known for this laptop")
+        request = urllib.request.Request(
+            f"{laptop.relay}/{laptop.topic}", data=json.dumps(envelope, separators=(",", ":")).encode(),
+            headers={"Firebase": "no", "User-Agent": "otp-bridge-fake-phone"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=10) as resp:
+                ok = resp.status == 200
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return Outcome(laptop.name, False, f"relay unreachable ({getattr(exc, 'reason', exc)})")
+        return Outcome(laptop.name, ok, "sent via the relay (no receipt)" if ok else "relay refused it")
+
+    def send(self, code: str, source: str, age: int = 0, discovered: dict[str, list[str]] | None = None,
+             via: str = "auto") -> list[Outcome]:
+        """via: "auto" (direct, then the relay if that fails), "lan" or "relay"."""
         if not self.laptops:
             raise PhoneError("This fake phone is not paired with any laptop yet.")
         discovered = discovered or {}
-        return [self.deliver(l, self.envelope_for(l, code, source, age), discovered.get(l.id, []))
-                for l in self.laptops]
+        outcomes = []
+        for laptop in self.laptops:
+            envelope = self.envelope_for(laptop, code, source, age)
+            if via == "relay":
+                outcomes.append(self.deliver_relay(laptop, envelope))
+                continue
+            outcome = self.deliver(laptop, envelope, discovered.get(laptop.id, []))
+            if via == "auto" and not outcome.ok and outcome.detail.startswith("cannot reach"):
+                outcome = self.deliver_relay(laptop, envelope)
+            outcomes.append(outcome)
+        return outcomes
 
 
 def random_code() -> str:

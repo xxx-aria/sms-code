@@ -21,6 +21,9 @@ BUS_NAME = "io.github.xxx_aria.OtpBridge"
 OBJECT_PATH = "/io/github/xxx_aria/OtpBridge"
 INTERFACE = "io.github.xxx_aria.OtpBridge.Shell"
 EXTENSION_UUID = "otp-bridge@xxx-aria.github.io"
+# Versioned separately from the otp command: GNOME loads a changed extension only after
+# logging out and in, so bump this only when the extension itself changes.
+EXTENSION_VERSION = "0.2.1"
 
 _DBUS = dict(destination="org.freedesktop.DBus", path="/org/freedesktop/DBus",
              interface="org.freedesktop.DBus")

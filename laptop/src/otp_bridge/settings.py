@@ -55,6 +55,7 @@ class Settings:
     monitor: str = "active"
     name: str = field(default_factory=default_name)
     relay: bool = True
+    relay_server: str = "https://ntfy.sh"
     port: int = 47390
 
 
@@ -112,6 +113,16 @@ def _name(raw: str) -> str:
     return value
 
 
+_SERVER_RE = re.compile(r"^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?)(/[A-Za-z0-9._~-]+)*$")
+
+
+def _server(raw: str) -> str:
+    value = str(raw).strip().rstrip("/")
+    if len(value) > 200 or not _SERVER_RE.match(value):
+        raise SettingError("Use an https:// address, e.g. https://ntfy.sh")
+    return value
+
+
 @dataclass(frozen=True)
 class Spec:
     key: str  # what the user types: `otp set <key> <value>`
@@ -141,7 +152,8 @@ SPECS: tuple[Spec, ...] = (
     Spec("monitor", "monitor", _choice(MONITORS), " | ".join(MONITORS),
          "Screen for the popup: where you are working, or the primary one"),
     Spec("name", "name", _name, "1–40 characters", "Laptop name shown on the phone"),
-    Spec("relay", "relay", _bool, "on | off", "Also listen via the ntfy relay (stage ґ)"),
+    Spec("relay", "relay", _bool, "on | off", "Receive codes via the ntfy relay when the phone is elsewhere"),
+    Spec("relay-server", "relay_server", _server, "https:// address", "ntfy server for the relay"),
     Spec("port", "port", _int_range(1024, 65535), "1024–65535", "Port for direct Wi-Fi connections"),
 )
 SPEC_BY_KEY = {s.key: s for s in SPECS}

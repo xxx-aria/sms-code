@@ -42,19 +42,22 @@ def setup_logging() -> None:
 
 class Service:
     def __init__(self, selector: DesktopSelector | None = None, *, network: bool = True,
-                 discovery: bool = True, host: str | None = None, port: int | None = None) -> None:
+                 discovery: bool = True, relay: bool = True, host: str | None = None,
+                 port: int | None = None) -> None:
         self.selector = selector or DesktopSelector()
         self.bridge = Bridge(self.selector.get)
         self.port = port if port is not None else load_settings().port
         self._host = host
         self._want_network = network
         self._want_discovery = discovery
+        self._want_relay = relay
         self.store = DeviceStore()
         self.identity: Identity | None = None
         self.identity_error: str | None = None
         self.pairing: PairingManager | None = None
         self.receiver = None
         self.advertiser = None
+        self.relay = None
 
     # ── Setup ─────────────────────────────────────────────────────────
 
@@ -71,6 +74,7 @@ class Service:
             hosts=lan_addresses,
             port=lambda: self.port,
             on_change=self._pairing_changed,
+            relay_server=lambda: load_settings().relay_server,
         )
 
     async def start_network(self) -> None:
@@ -88,10 +92,19 @@ class Service:
 
             self.advertiser = Advertiser(self.identity, name=lambda: load_settings().name, port=lambda: self.port)
             await self.advertiser.start()
+        if self._want_relay:
+            from otp_bridge.relay import RelayListener
+
+            self.relay = RelayListener(self.identity, self.store, self.deliver_from_phone,
+                                       server=lambda: load_settings().relay_server,
+                                       enabled=lambda: load_settings().relay)
+            await self.relay.start()
 
     async def stop_network(self) -> None:
         if self.pairing is not None:
             self.pairing.cancel()
+        if self.relay is not None:
+            await self.relay.stop()
         if self.advertiser is not None:
             await self.advertiser.stop()
         if self.receiver is not None:
@@ -120,6 +133,20 @@ class Service:
             "mdns_error": self.advertiser.error if self.advertiser else None,
             "id": self.identity.id if self.identity else None,
             "last_remote_ok": self.receiver.last_remote_ok if self.receiver else None,
+            "relay": self._relay_status(),
+        }
+
+    def _relay_status(self) -> dict[str, Any]:
+        settings = load_settings()
+        if self.relay is None:
+            return {"enabled": settings.relay, "running": False, "server": settings.relay_server}
+        return {
+            "enabled": settings.relay,
+            "running": True,
+            "server": settings.relay_server,
+            "connected": self.relay.connected,
+            "error": self.relay.error,
+            "last_code": self.relay.last_code,
         }
 
     async def handle(self, req: dict[str, Any]) -> dict[str, Any]:

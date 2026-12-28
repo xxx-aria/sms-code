@@ -95,6 +95,15 @@ def render(snap: Snapshot) -> Panel:
         style = "" if backend == "GNOME extension" else "warn"
         grid.add_row("Desktop", Text(backend, style=style))
     grid.add_row("Phone", phone_text())
+    if snap.daemon is not None:
+        relay = (snap.daemon.get("network") or {}).get("relay") or {}
+        server = (relay.get("server") or "").removeprefix("https://")
+        if not relay.get("enabled"):
+            grid.add_row("Relay", Text("off", style="muted"))
+        elif relay.get("connected"):
+            grid.add_row("Relay", Text(f"connected · {server}"))
+        else:
+            grid.add_row("Relay", Text(f"not connected · {relay.get('error') or 'connecting'}", style="warn"))
 
     return Panel(grid, title=f"[accent]{APP_NAME}[/]", title_align="left",
                  border_style="cyan", box=box.ROUNDED, padding=(0, 1), expand=False)

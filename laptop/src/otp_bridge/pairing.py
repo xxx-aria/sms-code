@@ -96,6 +96,7 @@ class PairingManager:
         port: Callable[[], int],
         on_change: Callable[[bool], None] = lambda _active: None,
         clock: Callable[[], float] = time.monotonic,
+        relay_server: Callable[[], str] = lambda: "https://ntfy.sh",
     ) -> None:
         self._identity = identity
         self._store = store
@@ -104,6 +105,7 @@ class PairingManager:
         self._port = port
         self._on_change = on_change
         self._clock = clock
+        self._relay_server = relay_server
         self._session: Session | None = None
 
     # ── Control (from the `otp pair` command via the control socket) ───
@@ -306,5 +308,5 @@ class PairingManager:
 
     def _welcome(self) -> dict:
         return {"ok": True, "id": self._identity.id, "name": self._name(),
-                "topic": self._identity.relay_topic, "port": self._port()}
+                "topic": self._identity.relay_topic, "relay": self._relay_server(), "port": self._port()}
 

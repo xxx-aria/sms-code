@@ -27,7 +27,7 @@ def free_port() -> int:
 async def service():
     save_settings(Settings(mode="both", clear_after=45))
     selector = FakeSelector()
-    svc = Service(selector=selector, discovery=False, host="127.0.0.1", port=free_port())
+    svc = Service(selector=selector, discovery=False, relay=False, host="127.0.0.1", port=free_port())
     await svc.start_network()
     assert svc.receiver.listening
     yield svc, selector.backend

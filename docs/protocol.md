@@ -50,7 +50,8 @@ like a password.
 with the box containing `{"secret":"<s>", "name":"Galaxy S26 Ultra", "platform":"android"}`.
 
 Reply `200`: a sealed object (laptop → phone) containing
-`{"ok":true, "id":"<laptop id>", "name":"…", "topic":"…", "port":47390}`. The phone must
+`{"ok":true, "id":"<laptop id>", "name":"…", "topic":"…", "relay":"https://ntfy.sh", "port":47390}`
+(`relay` = the ntfy server the laptop listens on; default `https://ntfy.sh` if missing). The phone must
 open it with the laptop key from the QR code: this proves it talked to the real laptop.
 
 ## Pairing by backup code (same Wi-Fi, word check)
@@ -104,6 +105,17 @@ greater than the last accepted one (then stores it).
 
 Reply `200`: a sealed object (laptop → phone) with
 `{"ack":42, "result":"copied+shown|copied|shown|paused|failed", "ts":…}`.
+
+## Relay (ntfy), when direct delivery fails
+
+If no address of the laptop answers (different network, guest Wi-Fi, firewall), the phone
+POSTs the **same** code envelope as compact JSON text to `<relay>/<topic>` with the header
+`Firebase: no`. The laptop holds a streaming subscription `GET <relay>/<topic>/json?since=…`
+and treats each `message` event's `message` field exactly like a `POST /v1/code` body: same
+checks (sender, recipient, age, replay). There is no reply through the relay, so the phone
+reports "sent via the relay" without a receipt. ntfy sees only ciphertext, the topic name,
+times and IP addresses. If the direct attempt actually arrived and the relay copy follows,
+the laptop drops the copy as a replay. Pairing still needs the same Wi-Fi.
 
 ## Errors
 

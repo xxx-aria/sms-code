@@ -96,7 +96,18 @@ def _network_checks(net: dict) -> list[Check]:
     firewall = _firewall_check(port, net.get("last_remote_ok"))
     if firewall:
         checks.append(firewall)
+    checks.append(_relay_check(net.get("relay") or {}))
     return checks
+
+
+def _relay_check(relay: dict) -> Check:
+    server = (relay.get("server") or "").removeprefix("https://")
+    if not relay.get("enabled"):
+        return Check(INFO, "Relay", "Off: codes arrive only when the phone is on the same Wi-Fi.", "otp set relay on")
+    if relay.get("connected"):
+        return Check(OK, "Relay", f"Connected to {server}: codes also arrive when the phone is elsewhere.")
+    return Check(WARN, "Relay", f"Not connected to {server} ({relay.get('error') or 'connecting'}).",
+                 "Is the laptop online? It retries by itself.")
 
 
 def _firewall_check(port: int, last_remote_ok: float | None) -> Check | None:

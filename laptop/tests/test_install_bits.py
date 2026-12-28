@@ -6,7 +6,7 @@ import json
 import re
 from importlib import resources
 
-from otp_bridge import __version__, completion
+from otp_bridge import completion
 from otp_bridge.autostart import systemd
 from otp_bridge.desktop import gnome, gnome_setup
 
@@ -27,11 +27,11 @@ def test_unit_path_is_in_user_config(isolated_dirs):
     assert systemd.unit_path().is_relative_to(isolated_dirs)
 
 
-def test_extension_versions_match_the_package():
+def test_extension_versions_match():
     meta = json.loads(resources.files("otp_bridge.desktop").joinpath("extension", "metadata.json").read_text())
-    assert meta["version-name"] == __version__
+    assert meta["version-name"] == gnome.EXTENSION_VERSION
     assert meta["uuid"] == gnome.EXTENSION_UUID
-    assert f"const VERSION = '{__version__}';" in _extension_source()
+    assert f"const VERSION = '{gnome.EXTENSION_VERSION}';" in _extension_source()
     assert "50" in meta["shell-version"]
 
 
@@ -58,7 +58,7 @@ def test_install_extension_files(isolated_dirs):
     for name in gnome_setup.EXTENSION_FILES:
         assert (gnome_setup.install_dir() / name).exists()
     assert gnome_setup.install_files() is False  # nothing changed the second time
-    assert gnome_setup.installed_version() == gnome_setup.bundled_version() == __version__
+    assert gnome_setup.installed_version() == gnome_setup.bundled_version() == gnome.EXTENSION_VERSION
     gnome_setup.remove_files()
     assert gnome_setup.installed_version() is None
 

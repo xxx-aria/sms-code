@@ -468,6 +468,8 @@ def fake_send(
     code: Optional[str] = typer.Argument(None, help="4–8 digits; random if omitted."),
     source: str = typer.Option("SMS", "--source", "-s", help="Source name, e.g. SMS or Viber."),
     age: int = typer.Option(0, "--age", help="Pretend the code arrived this many seconds ago."),
+    via: str = typer.Option("auto", "--via", help="auto (direct, relay if that fails) | lan | relay",
+                            autocompletion=_complete(("auto", "lan", "relay"))),
 ) -> None:
     """Send an encrypted code to every laptop this fake phone is paired with."""
     from otp_bridge.devphone import PhoneError, random_code
@@ -475,9 +477,12 @@ def fake_send(
 
     phone = _fake_phone()
     code = code or random_code()
-    discovered = {f.id: list(f.addresses) for f in browse(1.5)}
+    if via not in ("auto", "lan", "relay"):
+        fail("--via must be auto, lan or relay.")
+        raise typer.Exit(2)
+    discovered = {} if via == "relay" else {f.id: list(f.addresses) for f in browse(1.5)}
     try:
-        outcomes = phone.send(code, source, age, discovered)
+        outcomes = phone.send(code, source, age, discovered, via)
     except PhoneError as exc:
         fail(str(exc), "Pair it first: otp dev fake-phone pair --help")
         raise typer.Exit(1)
