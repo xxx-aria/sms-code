@@ -111,7 +111,7 @@ async def main() -> None:
             ("minimal-dark", popup("4829", "minimal", "bottom-right", copied=False)),
             ("card-light", popup("482913", "card", theme="light", source="SMS")),
             ("card-large-light", popup("482913", "card", "bottom-left", theme="light", size="large")),
-            ("card-alnum-dark", popup("X7K9P2", "card", source="Steam")),
+            ("card-alnum-dark", popup("VSJS76-5", "card", source="Steam")),
         ]
         layouts = []
         sane = {}

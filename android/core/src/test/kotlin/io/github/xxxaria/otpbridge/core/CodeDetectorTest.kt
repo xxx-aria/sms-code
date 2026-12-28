@@ -112,6 +112,18 @@ class CodeDetectorTest {
         "Your login code for S26 is ready" to null,
     ))
 
+    @Test fun `codes with hyphens are taken whole, never in part`() = check(listOf(
+        "Ваш код: VSJS76-5" to "VSJS76-5",
+        "Code: AB-1234" to "AB-1234",
+        "Код 1234-A" to "1234-A",
+        "Your code: G-482913" to "482913",
+        "Your code is 482-913" to "482913",
+        "Код: ABCD-EFGH-1234" to null,
+        "Код: VSJS76-5X9Q2" to null,
+        "Code: VSJS76-" to "VSJS76",
+        "COVID-19 test: your code is ready" to null,
+    ))
+
     @Test fun `finds a code in a text even when its digits are grouped`() {
         assertEquals(true, CodeDetector.textContains("Ваш код: 482 913", "482913"))
         assertEquals(true, CodeDetector.textContains("Code 482-913", "482913"))

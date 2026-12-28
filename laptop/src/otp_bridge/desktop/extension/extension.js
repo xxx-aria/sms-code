@@ -19,7 +19,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'io.github.xxx_aria.OtpBridge';
 const OBJECT_PATH = '/io/github/xxx_aria/OtpBridge';
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 const IFACE_XML = `
 <node>
@@ -46,8 +46,9 @@ const IFACE_XML = `
   </interface>
 </node>`;
 
-// 4–8 digits, or 4–8 Latin letters and digits with at least one digit.
-const CODE_RE = /^(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{4,8}$/;
+// A light sanity check only: the service validates codes strictly. Kept loose on purpose,
+// so a change of the code format never needs a new extension (= log out and in).
+const CODE_RE = /^(?=[A-Za-z0-9-]*[0-9])[A-Za-z0-9-]{4,16}$/;
 const LOCKED_MAX_AGE_US = 120 * GLib.USEC_PER_SEC;
 const MARGIN = 16;
 const TICK_MS = 50;

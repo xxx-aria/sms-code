@@ -45,8 +45,11 @@ object CodeDetector {
     private val ORDER_BEFORE = Regex("(order|замовлення|заказ|invoice|ticket|квиток|билет)[^0-9a-zA-Z]{0,4}$",
         RegexOption.IGNORE_CASE)
 
-    // Codes with letters: a separate token of Latin letters and digits.
-    private val ALNUM = Regex("(?<![\\p{L}\\p{N}])[A-Za-z0-9]{4,8}(?![\\p{L}\\p{N}])")
+    // Codes with letters: a token of Latin letters and digits, maybe joined by hyphens
+    // ("X7K9P2", "VSJS76-5", "AB-1234"). Taken whole or not at all, never a part of it.
+    private val ALNUM = Regex("(?<![\\p{L}\\p{N}])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*(?![\\p{L}\\p{N}])")
+    private val GOOGLE_STYLE = Regex("^[A-Za-z]-[0-9]{4,8}$") // "G-482913": the code is the digits
+    private val WORD_NUMBER = Regex("^[A-Za-z]{4,}-[0-9]{1,2}$") // "COVID-19", "WIFI-6"
     private val PROMO = Regex("(promo|промо|знижк|скидк|discount|coupon|купон|checkout|%\\s?off|\\bsale\\b|\\bакці)",
         RegexOption.IGNORE_CASE)
     private val UNIT_LIKE = Regex("^[0-9]+[a-z]{1,4}$") // 15min, 10am, 5gb, 2nd
@@ -145,9 +148,13 @@ object CodeDetector {
             val t = m.value
             val start = m.range.first
             val end = m.range.last + 1
-            if (t.none(Char::isDigit) || t.none(Char::isLetter) || UNIT_LIKE.matches(t)) continue
-            val transitions = t.zipWithNext().count { (a, b) -> a.isDigit() != b.isDigit() }
-            val codeLike = if (t.any(Char::isUpperCase)) t.length >= 5 || transitions >= 2 else transitions >= 2
+            val compact = t.replace("-", "")
+            if (compact.length !in 4..8) continue // too long: never send a part of it
+            if (compact.none(Char::isDigit) || compact.none(Char::isLetter) || UNIT_LIKE.matches(t)) continue
+            if (GOOGLE_STYLE.matches(t) || WORD_NUMBER.matches(t)) continue
+            val transitions = compact.zipWithNext().count { (a, b) -> a.isDigit() != b.isDigit() }
+            val codeLike = if (compact.any(Char::isUpperCase)) compact.length >= 5 || transitions >= 2 || '-' in t
+                else transitions >= 2
             if (!codeLike) continue
             if (start > 0 && text[start - 1] in URL_CHARS_BEFORE) continue
             if (end < text.length && (text[end] == '/' || text[end] == '@' ||
@@ -172,6 +179,9 @@ object CodeDetector {
         if (prev in MASK_CHARS) return false
         if (prev in ".,:/" && start >= 2 && text[start - 2].isDigit()) return false
         if (prev == '-' && start >= 2 && text[start - 2].isDigit()) return false
+        // "AB-1234" is one code with letters; only a single-letter prefix ("G-482913") leaves the digits.
+        if (prev == '-' && start >= 2 && text[start - 2].isLetter() &&
+            start >= 3 && text[start - 3].isLetterOrDigit()) return false
         return true
     }
 
@@ -181,6 +191,8 @@ object CodeDetector {
         if (next.isLetterOrDigit()) return false
         if (next in ".,:/" && end + 1 < text.length && text[end + 1].isDigit()) return false
         if (next == '%' || next == '°') return false
+        // "VSJS76-5" or "1234-A": the token goes on after the hyphen, so this is only a part of it.
+        if (next == '-' && end + 1 < text.length && text[end + 1].isLetterOrDigit()) return false
         return true
     }
 }

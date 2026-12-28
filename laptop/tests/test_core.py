@@ -122,13 +122,14 @@ async def test_preview_never_touches_clipboard(backend):
 @pytest.mark.parametrize("raw,expected", [("482913", "482913"), ("482 913", "482913"),
                                           ("482-913", "482913"), ("1234", "1234"), ("12345678", "12345678"),
                                           ("X7K9P2", "X7K9P2"), ("a8f3k2", "a8f3k2"), ("F3K9P", "F3K9P"),
-                                          ("12ab56", "12ab56")])
+                                          ("12ab56", "12ab56"), ("VSJS76-5", "VSJS76-5"),
+                                          ("AB-1234", "AB-1234"), (" 482-913 ", "482913")])
 def test_validate_code_accepts(raw, expected):
     assert validate_code(raw) == expected
 
 
 @pytest.mark.parametrize("raw", ["123", "123456789", "", "١٢٣٤٥٦", "abcdef", "АБ1234", "X7K9P2Z9Q", "ab_12",
-                                 "x1"])
+                                 "x1", "VSJS76-", "-AB12", "AB--12", "ABCD-EFGH-1234", "AB 12CD"])
 def test_validate_code_rejects(raw):
     with pytest.raises(InvalidCode):
         validate_code(raw)

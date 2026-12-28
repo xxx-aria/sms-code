@@ -47,9 +47,13 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 - **Popups never appear on the lock screen.** The extension declares `unlock-dialog` session
   mode only so the clipboard keeps working while locked; a popup that arrives while locked is
   shown after unlock if it is < 2 min old. The clear countdown is counted from arrival.
-- **Code format:** 4–8 digits, or 4–8 Latin letters and digits with at least one digit
-  (e.g. `X7K9P2`, case kept). Checked on the phone (CodeDetector), the laptop
-  (`core.CODE_RE`) and in the extension (`CODE_RE`). Letter codes are shown in a monospace
+- **Code format:** 4–8 digits (sent without separators: "482-913" → 482913), or 4–8 Latin
+  letters and digits with at least one digit, possibly joined by hyphens, kept exactly as
+  shown (`X7K9P2`, `VSJS76-5`, `AB-1234`). A code is taken **whole or not at all** — a
+  too-long token is dropped, never cut (bug fixed: "VSJS76-5" once arrived as "VSJS76").
+  Google style "G-482913" → 482913. Validated strictly on the phone (CodeDetector) and the
+  laptop (`core.DIGITS_RE` / `LETTER_CODE_RE`); the extension's `CODE_RE` is deliberately
+  loose (4–16 of [A-Za-z0-9-] with a digit) so format changes never need a re-login. Letter codes are shown in a monospace
   font (`.otpb-alnum`) so 0/O and 1/l are distinguishable. Letter codes are skipped in promo
   messages (знижка, promo, checkout, % off…), units (15min, 10am), links and labelled
   numbers (ID, order, №). 14-digit numbers etc. are never codes (owner agreed).
@@ -107,7 +111,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 - Build: `android/build.sh` → `android/dist/otp-bridge.apk` (signed release, R8, ~4 MB).
   The signing key lives in `~/.local/share/otp-bridge/android/` (`release.jks` +
   `keystore.properties`, 0600). Losing it only means: uninstall the app and pair again.
-- Tests: `cd android && ./gradlew :core:test` (20 tests incl. ~95 detector messages).
+- Tests: `cd android && ./gradlew :core:test` (21 tests incl. ~105 detector messages).
 - Phone storage: SharedPreferences `otpbridge` (laptops JSON, `seq`, `active`); phone secret
   key wrapped with an Android Keystore AES-256-GCM key; backups/device transfer disabled.
 - Delivery: one `seq` per code (shared by all laptops), last-known host first, then NSD
@@ -142,8 +146,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   notification; for SMS, the listener removes the SMS app's notification whose text contains
   the code digits (grouped digits allowed, retried for 5 s).
 - SMS + Messages notification with the same code: sent once (90 s duplicate window).
-- App version 0.2.0 (versionCode 2) adds notifications; 0.2.1 accepts codes split into small groups right after the keyword ("Ваш код: 69 67 1488"; phone numbers have 9+ digits); 0.3.0 adds letter codes. Laptop 0.2.0 (extension
-  0.2.0: needs log out/in once).
+- App version 0.2.0 (versionCode 2) adds notifications; 0.2.1 accepts codes split into small groups right after the keyword ("Ваш код: 69 67 1488"; phone numbers have 9+ digits); 0.3.0 adds letter codes; 0.3.1 hyphenated letter codes. Laptop/extension 0.2.1 (log out/in once).
 - Verified on the phone (2026-12-28): Gmail and Google Messages (shown as "Сообщения", the
   phone UI is Russian) codes reach the laptop; `otp phone check` shows notification access
   and the hidden-codes app-op as allowed; dismissal works. Samsung turns Wireless debugging

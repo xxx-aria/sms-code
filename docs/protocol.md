@@ -94,8 +94,8 @@ The box contains:
 
 - `seq`: a counter that only goes up. The phone keeps a single counter for all laptops
   and persists it.
-- `code`: 4–8 ASCII digits, or 4–8 ASCII letters and digits with at least one digit
-  (e.g. `X7K9P2`; case is kept). `src`: the source name (at most 40 characters are shown).
+- `code`: 4–8 ASCII digits (no separators), or 4–8 ASCII letters and digits with at least
+  one digit, possibly joined by single hyphens, exactly as shown (e.g. `X7K9P2`, `VSJS76-5`). `src`: the source name (at most 40 characters are shown).
 - The phone sends only the code and the source name, never the message text.
 
 The laptop checks, in this order: known sender → box opens → `to` is this laptop →
