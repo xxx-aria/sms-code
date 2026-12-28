@@ -136,7 +136,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   notification; for SMS, the listener removes the SMS app's notification whose text contains
   the code digits (grouped digits allowed, retried for 5 s).
 - SMS + Messages notification with the same code: sent once (90 s duplicate window).
-- App version 0.2.0 (versionCode 2) adds notifications.
+- App version 0.2.0 (versionCode 2) adds notifications; 0.2.1 accepts codes split into small groups right after the keyword ("Ваш код: 69 67 1488"; phone numbers have 9+ digits).
 - Verified on the phone (2026-12-28): Gmail and Google Messages (shown as "Сообщения", the
   phone UI is Russian) codes reach the laptop; `otp phone check` shows notification access
   and the hidden-codes app-op as allowed; dismissal works. Samsung turns Wireless debugging

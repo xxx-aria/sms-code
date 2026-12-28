@@ -25,7 +25,7 @@ class CodeDetectorTest {
         "Код отримання посилки 4471. Нова пошта, відділення №12" to "4471",
         "Код для входу 482913, діє 15 хвилин" to "482913",
         "Ваш пароль для входу в Приват24: 8201. Нікому не кажіть пароль!" to "8201",
-        "Kyivstar: ваш код верифікації 5512 33" to null, // 4+2 grouping is not a code shape we trust
+        "Kyivstar: ваш код верифікації 5512 33" to "551233",
     ))
 
     @Test fun `english messages`() = check(listOf(
@@ -80,6 +80,18 @@ class CodeDetectorTest {
         "Viber\nОлена: мій номер 067 123 45 67" to null,
         "Gmail · Nova Poshta\nКод отримання посилки 4471" to "4471",
         "Сповіщення від банку\nСписано 249,90 грн. Баланс 1200 грн" to null,
+    ))
+
+    @Test fun `codes split into small groups right after the keyword`() = check(listOf(
+        "Ваш код: 69 67 1488" to "69671488",
+        "Код 12 34 56" to "123456",
+        "Your code: 48 29 13" to "482913",
+        "Код 4829 5 хв" to "4829",
+        "Тел.: 234 56 78. Ваш код: 4829" to "4829",
+        "Код дійсний до 28-12-2026" to null,
+        "Ваш код діє 5 хвилин. Тел. гарячої лінії 234 56 78" to null,
+        "Код відповіді: 067 123 45 67" to null,
+        "Your verification code is ready. Call us: 0800 500 335" to null,
     ))
 
     @Test fun `finds a code in a text even when its digits are grouped`() {
