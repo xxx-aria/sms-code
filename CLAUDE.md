@@ -25,8 +25,8 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 | Stage | Scope | Status |
 |---|---|---|
 | а | Laptop: daemon, 3 modes, clipboard auto-clear, popup (GNOME extension), `otp` CLI + menu, autostart | done |
-| б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | next |
-| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | |
+| б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
+| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | next |
 | г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | |
 | ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | |
 | д | macOS preparation: platform layer for clipboard/popup/autostart | |
@@ -56,8 +56,28 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   targeting 37; WebOTP/SMS-Retriever-format SMS are delayed for everyone → fall back to reading
   the default SMS app's notification. Hidden OTPs in notifications (Android 15+) need
   `adb shell cmd appops set --user 0 <pkg> RECEIVE_SENSITIVE_NOTIFICATIONS allow`.
-- **Crypto (stage б):** libsodium on both sides (PyNaCl / Android binding), `crypto_box`
-  (X25519 + XSalsa20-Poly1305). No home-made algorithms.
+- **Crypto:** libsodium on both sides (PyNaCl / Android binding), `crypto_box`
+  (X25519 + XSalsa20-Poly1305) with random nonces, BLAKE2b for ids and the word check.
+  No home-made algorithms. Full wire format: **`docs/protocol.md`** (the Android app must
+  follow it byte for byte; `devphone.py` is the reference phone implementation).
+- **Pairing:** one-time sessions of 5 minutes, max 5 wrong attempts.
+  QR = laptop public key + 16-byte secret (+ name, addresses, port, relay topic). Backup
+  code = 6 digits that only select the session; security comes from a commit-then-reveal
+  check of **4 words** (256-word list in `sas_words.py`, 32 bits), like Bluetooth numeric
+  comparison. Pairing needs the same Wi-Fi (relay pairing may come in stage ґ).
+- **Replay protection:** one monotonically increasing `seq` per phone (shared across its
+  laptops), persisted on the laptop in `devices.json`; accepted only if greater than the
+  last one, and only after every other check passed. Plus the 2-minute age limit
+  (30 s future tolerance). An older message arriving after a newer one is refused (the
+  newer code wins).
+- **Re-pairing:** a new key with the same phone name replaces the old entry; the same key
+  keeps its counter.
+- **Network:** plain HTTP on the LAN (port 47390) because every payload is end-to-end
+  encrypted; replies to codes/pairing are sealed so the phone knows it reached the real
+  laptop. mDNS `_otpbridge._tcp` lets the phone find the laptop after IP changes.
+  The laptop's `ufw` firewall is **on**: the phone needs
+  `sudo ufw allow from 192.168.0.0/24 to any port 47390 proto tcp` (doctor prints it with
+  the right subnet; the owner must run it, it needs sudo).
 
 ## Layout
 
@@ -75,6 +95,18 @@ laptop/                            Python package (uv project), Python ≥ 3.12
     core.py                        Bridge: modes, clear timers, popup events (platform independent)
     daemon.py                      background service (asyncio) + control commands
     ipc.py                         Unix socket JSON-lines between CLI and daemon
+    crypto.py                      libsodium wrappers (box, BLAKE2b, base64url, device ids)
+    identity.py                    laptop key pair + relay topic; paired phones (DeviceStore)
+    protocol.py                    wire format v1: build (phone side) / open+verify (laptop side)
+    pairing.py                     PairingManager: QR + backup-code word-check sessions
+    sas_words.py                   the 256 words (must match the Android app)
+    receiver.py                    aiohttp endpoint /v1/info, /v1/code, /v1/pair, /v1/pair/sas/*
+    discovery.py                   mDNS announce (laptop) + browse (fake phone)
+    netinfo.py                     LAN addresses/networks (ifaddr)
+    qr.py                          QR code in the terminal (segno, black on white)
+    pair_ui.py                     otp pair / devices / unpair screens
+    devphone.py                    fake phone (otp dev fake-phone)
+    fileio.py                      atomic writes + cross-process file lock
     paths.py                       platformdirs locations (never inside the repo)
     completion.py                  bash completion file (~/.local/share/bash-completion)
     autostart/systemd.py           user unit `otp-bridge.service` (graphical-session.target)
@@ -97,15 +129,18 @@ Keys: `mode`, `clear` (10–600 s), `popup-time` (3–120 s), `style`, `position
 (small|normal|large), `theme` (auto|light|dark), `monitor` (active|primary), `name`, `relay`, `port`.
 Service: `otp start|stop|restart`, `otp autostart on|off`, `otp logs [-f]`, `otp doctor`,
 `otp uninstall [--yes] [--purge]`, `otp help`, `otp version`.
-Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it).
-Planned: `otp pair`, `otp devices`, `otp unpair` (б); `otp phone setup|update|check` (в);
-`otp dev fake-phone` (б, testing).
+Phones: `otp pair [--uri]`, `otp devices`, `otp unpair [name|id] [--yes]`.
+Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it),
+`otp dev fake-phone pair <link> | pair --code 123-456 [--host] | send [code] [-s Source] [--age s] | replay | laptops | forget`.
+Planned: `otp phone setup|update|check` (в).
 
 ## Files on the laptop (outside the repo)
 
 - `~/.config/otp-bridge/config.toml` — settings
 - `~/.local/state/otp-bridge/state.json` — pause state
-- `~/.local/share/otp-bridge/` — keys (stage б, mode 0700)
+- `~/.local/share/otp-bridge/` (mode 0700): `identity.json` (laptop secret key + relay
+  topic, 0600), `devices.json` (paired phones: public keys, names, counters, last seen —
+  no codes, 0600), `.lock`, and `dev-fake-phone.json` only if the fake phone was used
 - `$XDG_RUNTIME_DIR/otp-bridge/daemon.sock` — control socket (0600)
 - `~/.config/systemd/user/otp-bridge.service`
 - `~/.local/share/gnome-shell/extensions/otp-bridge@xxx-aria.github.io/`
@@ -140,11 +175,19 @@ Planned: `otp pair`, `otp devices`, `otp unpair` (б); `otp phone setup|update|c
   the real one; the test fixture chmods it and asserts isolation.
 - `\d` in Python regex matches non-ASCII digits; codes use `[0-9]`.
 - Don't use `PrivateTmp=` in the user unit: Ubuntu restricts unprivileged user namespaces.
+- The mDNS announcement needs ~1.5 s of probing after the service starts.
+- Long links printed with rich must use `soft_wrap=True`, or copying them from the
+  terminal includes hard line breaks.
 
 ## Tests
 
 ```bash
 cd laptop
-uv run pytest -q                                   # unit tests (~1.5 s)
+uv run pytest -q                                   # unit + end-to-end over sockets (~2.5 s)
 OTP_BRIDGE_GNOME_IT=1 uv run pytest -q             # + headless GNOME Shell end-to-end (~20 s)
 ```
+
+Manual check of pairing without a phone: terminal 1 `otp pair --uri`; terminal 2
+`otp dev fake-phone pair "<link>"` (or `--code 123-456` for the word check), then
+`otp dev fake-phone send`, `… replay`, `… send --age 200`. Clean up with
+`otp unpair "Fake phone" --yes` and `otp dev fake-phone forget`.
