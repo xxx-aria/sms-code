@@ -26,8 +26,8 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 |---|---|---|
 | а | Laptop: daemon, 3 modes, clipboard auto-clear, popup (GNOME extension), `otp` CLI + menu, autostart | done |
 | б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
-| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | built, testing on the phone |
-| г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | |
+| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | done |
+| г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | next |
 | ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | |
 | д | macOS preparation: platform layer for clipboard/popup/autostart | |
 | — | Final README: install, pairing, modes, pause, removal | |
@@ -109,6 +109,15 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   is sent once. SMS receiver uses `goAsync()` with a 9 s budget.
 - UI text is English. Pairing QR is scanned only in-app; a confirm dialog shows the laptop
   name.
+- Verified on the owner's S26 Ultra (2026-12-28): install via `otp phone setup`, QR pairing,
+  test code and a real SMS all reach the laptop; the ufw rule works (doctor: Firewall ✓).
+  The phone reports its own device name ("S26 Ultra пользователя софа"); renaming it on the
+  phone and pairing again replaces the entry.
+- The phone's default SMS app is **Google Messages** (`com.google.android.apps.messaging`).
+  RCS chats there (incl. Gemini, business chats) are **not SMS**: no `SMS_RECEIVED`. Stage г
+  should offer Messages as a notification source to catch codes sent via RCS.
+- adb over Wi-Fi drops when Wireless debugging is turned off or the phone sleeps;
+  `otp phone update/check` reconnect automatically via adb mDNS when it is on again.
 - `otp phone setup|update|check` drives adb over Wi-Fi (Wireless debugging);
   `install.sh` stores the project path in `~/.local/state/otp-bridge/source-dir` so the
   laptop can build the APK.

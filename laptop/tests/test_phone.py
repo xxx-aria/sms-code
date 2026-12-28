@@ -106,3 +106,25 @@ def test_source_dir_memory(tmp_path):
     (tmp_path / "android" / "dist").mkdir()
     (tmp_path / "android" / "dist" / "otp-bridge.apk").write_bytes(b"apk")
     assert phone.apk_path().name == "otp-bridge.apk"
+
+
+def test_connected_device_reconnects_via_mdns(fake, monkeypatch):
+    state = {"connected": False}
+
+    def adb(*args, serial=None, timeout=60, input_text=None):
+        key = " ".join(args[:2])
+        if key == "devices -l":
+            out = DEVICES_OUT if state["connected"] else "List of devices attached\n"
+        elif key == "mdns services":
+            out = "adb-R5CX-abc\t_adb-tls-connect._tcp\t192.168.0.36:41235\n"
+        elif key.startswith("connect"):
+            state["connected"] = True
+            out = "connected to 192.168.0.36:41235"
+        else:
+            out = ""
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+    monkeypatch.setattr(phone, "_adb", adb)
+    monkeypatch.setattr(phone.time, "sleep", lambda s: None)
+    device = phone.connected_device(2)
+    assert device is not None and device.model == "SM S948B"

@@ -35,7 +35,8 @@ def _ask(question) -> str | None:
 
 
 def _connect_interactively() -> phone.Device | None:
-    device = phone.ready_device()
+    with console.status("Looking for the phone…"):
+        device = phone.connected_device()
     if device:
         ok(f"Phone connected: [bold]{device.model or device.serial}[/]")
         return device
@@ -107,7 +108,8 @@ def setup() -> int:
 
 def update(rebuild: bool) -> int:
     try:
-        device = phone.ready_device()
+        with console.status("Looking for the phone…"):
+            device = phone.connected_device()
         if device is None:
             fail("No phone is connected.", "Turn on Wireless debugging on the phone, then run otp phone setup.")
             return 1
@@ -124,7 +126,8 @@ def update(rebuild: bool) -> int:
 
 def check() -> int:
     try:
-        device = phone.ready_device()
+        with console.status("Looking for the phone…"):
+            device = phone.connected_device()
         if device is None:
             fail("No phone is connected.", "Turn on Wireless debugging on the phone, then run otp phone setup.")
             return 1

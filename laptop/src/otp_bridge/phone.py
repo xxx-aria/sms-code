@@ -164,6 +164,11 @@ def wait_for_device(seconds: float = 12) -> Device | None:
     return ready_device()
 
 
+def connected_device(seconds: float = 4) -> Device | None:
+    """A ready phone, reconnecting automatically to one paired before (Wireless debugging on)."""
+    return ready_device() or wait_for_device(seconds)
+
+
 def install(device: Device, apk: Path) -> None:
     result = _adb("install", "-r", str(apk), serial=device.serial, timeout=180)
     text = (result.stdout + result.stderr).strip()
