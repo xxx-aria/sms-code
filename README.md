@@ -3,8 +3,9 @@
 One-time codes from your phone appear on your laptop automatically: copied to the
 clipboard, shown in a small popup, or both. Personal utility for my own devices.
 
-> Work in progress. Done so far: **the laptop side** (stage a) and **pairing with
-> end-to-end encryption** (stage b). Next: the Android app. The full guide comes at the end.
+> Work in progress. Done so far: **the laptop side**, **pairing with end-to-end
+> encryption** and the **Android app for SMS codes**. Next: codes from app notifications
+> (Viber etc.), then the relay for use away from home. The full guide comes at the end.
 
 ## Install (laptop, Ubuntu with GNOME)
 
@@ -42,6 +43,18 @@ otp dev fake-phone pair "otpbridge://pair?…"   # terminal 2
 otp dev fake-phone send
 ```
 
+## Phone app (Android)
+
+Requires JDK 21 and the Android SDK in `~/Android/Sdk` (see CLAUDE.md). On the laptop:
+
+```bash
+otp phone setup
+```
+
+It explains what to enable on the phone (Developer options, Wireless debugging), connects
+over Wi-Fi, builds and installs the app. Later updates: `otp phone update`;
+check the phone: `otp phone check`.
+
 ## Commands
 
 | Command | What it does |
@@ -52,6 +65,7 @@ otp dev fake-phone send
 | `otp pause [30m]` / `otp resume` | Ignore codes for a while |
 | `otp test` | Send a made-up code to check everything |
 | `otp pair` / `otp devices` / `otp unpair` | Pair, list and remove phones |
+| `otp phone setup` / `update` / `check` | Install and check the phone app |
 | `otp style` / `otp position` | Popup look (card, pill, bold, minimal) and place |
 | `otp set` | All settings; e.g. `otp set clear 60` |
 | `otp doctor` | Find and explain problems |

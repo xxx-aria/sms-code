@@ -26,7 +26,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 |---|---|---|
 | а | Laptop: daemon, 3 modes, clipboard auto-clear, popup (GNOME extension), `otp` CLI + menu, autostart | done |
 | б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
-| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | next |
+| в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | built, testing on the phone |
 | г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | |
 | ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | |
 | д | macOS preparation: platform layer for clipboard/popup/autostart | |
@@ -84,6 +84,35 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   `sudo ufw allow from 192.168.0.0/24 to any port 47390 proto tcp` (doctor prints it with
   the right subnet; the owner must run it, it needs sudo).
 
+## Android app (android/)
+
+- Two Gradle modules: **`core`** (plain Kotlin/JVM: `SodiumApi`, `Crypto`, `Protocol`,
+  `SasWords`, `CodeDetector`; tested on the laptop with lazysodium-java against
+  `docs/test-vectors.json`) and **`app`** (Android: Compose UI, SMS receiver, delivery,
+  NSD discovery, QR scanner, QS tile).
+- Toolchain: JDK 21 (apt), Android SDK in `~/Android/Sdk` (installed with the new
+  `android` CLI — always pass `--no-metrics`; `sdkmanager` is deprecated), Gradle 9.9.4
+  wrapper with pinned SHA-256, AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Compose BOM
+  2026.12.00, CameraX 1.7.0, ZXing core 3.6.0, lazysodium-android 5.2.0 + JNA 5.19.1 (aar).
+- `compileSdk` 37.2 (Compose requires it) but **`targetSdk` 36** (Android 17 SMS-OTP delay
+  applies to apps targeting 37). `minSdk` 31, arm64-v8a only. All native libs are 16 KB
+  page aligned (checked).
+- Package / applicationId: `io.github.xxxaria.otpbridge`.
+- Build: `android/build.sh` → `android/dist/otp-bridge.apk` (signed release, R8, ~4 MB).
+  The signing key lives in `~/.local/share/otp-bridge/android/` (`release.jks` +
+  `keystore.properties`, 0600). Losing it only means: uninstall the app and pair again.
+- Tests: `cd android && ./gradlew :core:test` (16 tests incl. ~60 detector messages).
+- Phone storage: SharedPreferences `otpbridge` (laptops JSON, `seq`, `active`); phone secret
+  key wrapped with an Android Keystore AES-256-GCM key; backups/device transfer disabled.
+- Delivery: one `seq` per code (shared by all laptops), last-known host first, then NSD
+  lookup of `otp-bridge-<id>`; 409 replay counts as delivered; duplicate code within 90 s
+  is sent once. SMS receiver uses `goAsync()` with a 9 s budget.
+- UI text is English. Pairing QR is scanned only in-app; a confirm dialog shows the laptop
+  name.
+- `otp phone setup|update|check` drives adb over Wi-Fi (Wireless debugging);
+  `install.sh` stores the project path in `~/.local/state/otp-bridge/source-dir` so the
+  laptop can build the APK.
+
 ## Layout
 
 ```
@@ -134,10 +163,10 @@ Keys: `mode`, `clear` (10–600 s), `popup-time` (3–120 s), `style`, `position
 (small|normal|large), `theme` (auto|light|dark), `monitor` (active|primary), `name`, `relay`, `port`.
 Service: `otp start|stop|restart`, `otp autostart on|off`, `otp logs [-f]`, `otp doctor`,
 `otp uninstall [--yes] [--purge]`, `otp help`, `otp version`.
-Phones: `otp pair [--uri]`, `otp devices`, `otp unpair [name|id] [--yes]`.
+Phones: `otp pair [--uri]`, `otp devices`, `otp unpair [name|id] [--yes]`,
+`otp phone setup | update [--no-rebuild] | check`.
 Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it),
 `otp dev fake-phone pair <link> | pair --code 123-456 [--host] | send [code] [-s Source] [--age s] | replay | laptops | forget`.
-Planned: `otp phone setup|update|check` (в).
 
 ## Files on the laptop (outside the repo)
 
@@ -181,6 +210,12 @@ Planned: `otp phone setup|update|check` (в).
 - `\d` in Python regex matches non-ASCII digits; codes use `[0-9]`.
 - Don't use `PrivateTmp=` in the user unit: Ubuntu restricts unprivileged user namespaces.
 - The mDNS announcement needs ~1.5 s of probing after the service starts.
+- lazysodium-java (core tests only) needs Java 21: the core test classpath requests JVM 21
+  while main code stays on 17.
+- Compose 1.13 libraries refuse to build against android-37.0: use
+  `compileSdk { version = release(37) { minorApiLevel = 2 } }`.
+- The Gradle wrapper distribution was pre-seeded in `~/.gradle/wrapper/dists` (hash dir =
+  base36 MD5 of the URL) to avoid downloading it twice.
 - Long links printed with rich must use `soft_wrap=True`, or copying them from the
   terminal includes hard line breaks.
 - The QR code needs the whole code on screen (about 53×28 cells). Printed text is never
