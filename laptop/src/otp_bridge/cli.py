@@ -155,6 +155,37 @@ def unpair(
     raise typer.Exit(run_unpair(phone, yes, _interactive()))
 
 
+phone_app = typer.Typer(help="Install and check the OTP Bridge app on the phone (over Wi-Fi, via adb).",
+                        no_args_is_help=True)
+app.add_typer(phone_app, name="phone", rich_help_panel=PHONES)
+
+
+@phone_app.command("setup")
+def phone_setup() -> None:
+    """Connect the phone over Wi-Fi (once) and install the app."""
+    from otp_bridge.phone_ui import setup as run_setup
+
+    raise typer.Exit(run_setup())
+
+
+@phone_app.command("update")
+def phone_update(
+    rebuild: bool = typer.Option(True, "--rebuild/--no-rebuild", help="Build the app from the project first."),
+) -> None:
+    """Install the newest version of the app on the connected phone (pairings are kept)."""
+    from otp_bridge.phone_ui import update as run_update
+
+    raise typer.Exit(run_update(rebuild))
+
+
+@phone_app.command("check")
+def phone_check() -> None:
+    """Check the app on the connected phone: installed, SMS permission, background use."""
+    from otp_bridge.phone_ui import check as run_check
+
+    raise typer.Exit(run_check())
+
+
 # ── Popup look ────────────────────────────────────────────────────────
 
 
@@ -509,10 +540,18 @@ def daemon() -> None:
 
 
 @app.command(hidden=True)
-def setup() -> None:
+def setup(
+    source: Optional[str] = typer.Option(None, "--source", help="The project folder (for otp phone update)."),
+) -> None:
     """Install the extension, autostart and completion (used by install.sh)."""
     from otp_bridge.installer import setup as run_setup
 
+    if source:
+        from pathlib import Path
+
+        from otp_bridge.phone import remember_source
+
+        remember_source(Path(source))
     raise typer.Exit(run_setup())
 
 

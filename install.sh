@@ -24,4 +24,4 @@ if [[ ! -x "$OTP" ]]; then
   OTP="$(command -v otp)"
 fi
 
-"$OTP" setup
+"$OTP" setup --source "$(pwd)"
