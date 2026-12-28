@@ -45,3 +45,6 @@ android/app/release/
 *.iml
 *.swp
 .DS_Store
+
+# Kotlin compiler session files
+.kotlin/

@@ -1,0 +1,47 @@
+{
+ "_note": "TEST VECTORS ONLY. Keys are derived from public seeds; never use them for anything real.",
+ "phone_seed": "NJWPOqyCI-1TaUISpMexIikyFVaEUUPDIRgmcLoeDes",
+ "laptop_seed": "46x-LuanicAa2xSC_AyoUdRo5S7eWkbG5rCUTS7iXio",
+ "phone_pk": "glWHu0VSrNZXzb7zFcEp92RoLfj73Uj3pZVjlSuG31w",
+ "laptop_pk": "yb6c-PZGpX9Vxwq5i8c71evpeW4bL2kqffnfhDEdixA",
+ "phone_id": "97c6e35c977f4cd7",
+ "laptop_id": "74ee211853d52f3a",
+ "box": {
+  "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+  "plaintext": "{\"to\":\"x\",\"seq\":1,\"ts\":1766890000000,\"code\":\"482913\",\"src\":\"SMS\"}",
+  "ciphertext": "Sh_4cAil0zid0YaWNSYJqqvxR6Tjg3H07MCsD9w6ZdfKN8Q-1JSJLrEupVX2VLkam2PSnhlhsOppuCaJNrS7mabRpe8myiWYj_BE6O61p7YZ"
+ },
+ "welcome": {
+  "v": 1,
+  "n": "XsIIY9Y7nX1nJyuQbvcxBtP6lhDa6e3N",
+  "c": "r7ulGzxDjGdi2vqT3ePu4Mt37qpnrp__zXFgJpKxtYcErv_omzLx1k--8MnpTn8_qn6ijoMliGunmIGh2aO0KPaVH9NnNFS88NK_HYu4FMuG50cKKAvqg5uOnvLIawTM3Ukk"
+ },
+ "ack": {
+  "v": 1,
+  "n": "dSdZlSNY5i3u3ID8-B4f7zZSdgoKoc_b",
+  "c": "ix-Krbc9OgefmAPKNy4jb5oMY5fxwf6jrF2Ca8cUKvZIQmqpCsUzdpeNYN5f1cM-dvNZj-cTEHmP1iV-0_IgiA4N_2s"
+ },
+ "sas": {
+  "phone_nonce": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "laptop_nonce": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "commit": "8j1KnmUNjbuozAK7TlZ1Dh-e9iK8wPPbWMyaBg9Qy4U",
+  "words": [
+   "door",
+   "engine",
+   "corn",
+   "pony"
+  ]
+ },
+ "pair_link": {
+  "uri": "otpbridge://pair?v=1&k=yb6c-PZGpX9Vxwq5i8c71evpeW4bL2kqffnfhDEdixA&s=AAECAwQFBgcICQoLDA0ODw&n=My+laptop+%26+co&h=192.168.0.215%2C10.0.0.5&p=47390&t=otpb-test_Topic-1",
+  "name": "My laptop & co",
+  "hosts": [
+   "192.168.0.215",
+   "10.0.0.5"
+  ],
+  "port": 47390,
+  "topic": "otpb-test_Topic-1",
+  "secret": "AAECAwQFBgcICQoLDA0ODw"
+ },
+ "words_digest": "d40243cb440312b262c9f89a90ba6a38"
+}
