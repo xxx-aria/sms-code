@@ -77,6 +77,7 @@ class Session:
     secret: bytes
     code: str  # 6 digits
     expires: float
+    id: str = field(default_factory=lambda: secrets.token_hex(4))  # lets a window notice a restart
     state: State = State.WAITING
     attempts_left: int = MAX_ATTEMPTS
     sas: SasRun | None = None
@@ -133,6 +134,7 @@ class PairingManager:
         if s is None:
             return {"state": "none"}
         out: dict = {
+            "session": s.id,
             "state": s.state.value,
             "remaining": max(0, int(s.expires - self._clock())),
             "attempts_left": s.attempts_left,

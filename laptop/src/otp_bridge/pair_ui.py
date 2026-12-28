@@ -38,16 +38,28 @@ def _countdown(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def _panel(status: dict) -> Panel:
-    uri = status["uri"]
+def qr_fits(uri: str) -> tuple[bool, str]:
+    """Whether the whole QR code fits on screen at once (needed to scan it)."""
     cols, lines = qr_size(uri)
+    need_w, need_h = cols + 4, lines + 3
     width, height = console.size
-    parts = []
-    if width >= cols + 6 and height >= lines + 12:
-        parts.append(Align.center(qr_text(uri)))
-        parts.append(Text("Scan this with the OTP Bridge app on your phone.", justify="center"))
+    return width >= need_w and height >= need_h, f"needs {need_w}×{need_h}, now {width}×{height}"
+
+
+def _qr_parts(uri: str) -> list:
+    return [Align.center(qr_text(uri)),
+            Text("Scan this with the OTP Bridge app on your phone.", justify="center")]
+
+
+def _panel(status: dict) -> Panel:
+    fits, note = qr_fits(status["uri"])
+    if fits:
+        parts = _qr_parts(status["uri"])
     else:
-        parts.append(Text("Make the terminal window bigger to see the QR code.", style="warn", justify="center"))
+        parts = [
+            Text(f"Make the terminal window bigger to see the QR code ({note}).", style="warn", justify="center"),
+            Text("It appears here as soon as the window is big enough.", style="muted", justify="center"),
+        ]
     parts.append(Text(""))
     code = Text("No camera? In the app choose “Enter code” and type  ", justify="center")
     code.append(status["code"], style="bold cyan")
@@ -102,16 +114,33 @@ def pair(show_uri: bool = False) -> int:
 
 def _wait(status: dict) -> int:
     asked = False
+    session = status.get("session")
+    qr_shown = qr_fits(status["uri"])[0]
     while True:
+        show_qr_now = False
         with Live(console=console, refresh_per_second=4, transient=True) as live:
             while status["state"] == "waiting" or (status["state"] == "confirm" and asked):
                 if status["state"] == "waiting":
                     line = f"[accent]⠿[/] Waiting for your phone…  [muted]{_countdown(status['remaining'])} left · Ctrl+C to cancel[/]"
+                    if not qr_shown and qr_fits(status["uri"])[0]:
+                        show_qr_now = True
+                        break
                 else:
                     line = "[accent]⠿[/] Waiting for the phone to confirm too…  [muted]Ctrl+C to cancel[/]"
                 live.update(Text.from_markup(line))
                 time.sleep(POLL)
                 status = _call("pair_status")
+                if status.get("session") != session:
+                    break
+
+        if status.get("session") != session:
+            warn("Pairing was restarted from another window, so this one stopped.")
+            hint("Use the window where otp pair was started last.")
+            return 1
+        if show_qr_now:
+            qr_shown = True
+            console.print(Panel(Group(*_qr_parts(status["uri"])), border_style="cyan", padding=(1, 2), expand=False))
+            continue
 
         state = status["state"]
         if state == "confirm" and not asked:

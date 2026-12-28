@@ -35,3 +35,45 @@ def test_find_device():
     assert find_device(devices, "bbbb").id.startswith("bbbb")
     assert find_device(devices, "1111") is None  # ambiguous
     assert find_device(devices, "iphone") is None
+
+
+def test_qr_fits_depends_on_window_size():
+    from otp_bridge import pair_ui
+
+    uri = "otpbridge://pair?v=1&k=" + "A" * 43 + "&s=" + "B" * 22 + "&n=linux&h=192.168.0.215&p=47390&t=otpb-x"
+    cols, lines = qr_size(uri)
+    saved = pair_ui.console.size
+    try:
+        pair_ui.console.size = (cols + 4, lines + 3)
+        assert pair_ui.qr_fits(uri)[0]
+        pair_ui.console.size = (100, 24)
+        fits, note = pair_ui.qr_fits(uri)
+        assert not fits and "now 100×24" in note
+    finally:
+        pair_ui.console.size = saved
+
+
+def test_waiting_window_notices_restart_elsewhere(monkeypatch):
+    from otp_bridge import pair_ui
+
+    first = {"state": "waiting", "session": "aaaa", "remaining": 300, "uri": "otpbridge://pair?v=1", "code": "1"}
+    monkeypatch.setattr(pair_ui, "qr_fits", lambda uri: (True, ""))
+    monkeypatch.setattr(pair_ui, "POLL", 0)
+    monkeypatch.setattr(pair_ui, "_call", lambda cmd, **a: {**first, "session": "bbbb"})
+    assert pair_ui._wait(first) == 1
+
+
+def test_qr_appears_when_window_grows(monkeypatch):
+    from otp_bridge import pair_ui
+
+    uri = "otpbridge://pair?v=1&k=" + "A" * 43
+    states = iter([{"state": "waiting"}, {"state": "waiting"}, {"state": "expired"}])
+    fits = iter([False, False, True, True, True])
+    printed = []
+    monkeypatch.setattr(pair_ui, "qr_fits", lambda u: (next(fits), ""))
+    monkeypatch.setattr(pair_ui, "POLL", 0)
+    monkeypatch.setattr(pair_ui, "_call",
+                        lambda cmd, **a: {"session": "s", "remaining": 1, "uri": uri, **next(states)})
+    monkeypatch.setattr(pair_ui.console, "print", lambda *a, **k: printed.append(a))
+    pair_ui._wait({"state": "waiting", "session": "s", "remaining": 300, "uri": uri})
+    assert any(isinstance(a[0], pair_ui.Panel) for a in printed if a)

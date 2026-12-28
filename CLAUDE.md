@@ -178,6 +178,13 @@ Planned: `otp phone setup|update|check` (в).
 - The mDNS announcement needs ~1.5 s of probing after the service starts.
 - Long links printed with rich must use `soft_wrap=True`, or copying them from the
   terminal includes hard line breaks.
+- The QR code needs the whole code on screen (about 53×28 cells). Printed text is never
+  redrawn, so `otp pair` re-checks the window size while waiting and prints the QR as soon
+  as it fits; the message states the needed and current size.
+- Only one pairing session exists. Running `otp pair` against the real daemon (including
+  my own manual tests) restarts a session the owner may have open; the older window now
+  notices the new session id and stops with a clear message. Don't test pairing on the
+  real daemon while the owner is pairing.
 
 ## Tests
 
