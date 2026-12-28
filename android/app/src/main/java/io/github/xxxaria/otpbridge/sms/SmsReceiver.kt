@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import io.github.xxxaria.otpbridge.OtpApp
 import io.github.xxxaria.otpbridge.core.CodeDetector
+import io.github.xxxaria.otpbridge.notify.CodeListener
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -18,7 +19,7 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val app = context.applicationContext as OtpApp
-        if (!app.store.active) return
+        if (!app.store.active || !app.store.smsEnabled) return
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         val codes = parts.groupBy { it.originatingAddress }
             .values
@@ -30,7 +31,12 @@ class SmsReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 withTimeoutOrNull(9_000) {
-                    for (code in codes) app.delivery.deliver(code, "SMS")
+                    for (code in codes) {
+                        val outcomes = app.delivery.deliver(code, "SMS")
+                        if (app.store.dismissAfterSend && outcomes.any { it.ok }) {
+                            CodeListener.dismissSmsNotification(code)
+                        }
+                    }
                 }
             } finally {
                 pending.finish()

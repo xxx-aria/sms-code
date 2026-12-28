@@ -71,6 +71,25 @@ class CodeDetectorTest {
         "" to null,
     ))
 
+    @Test fun `notification texts (title + body)`() = check(listOf(
+        "Bolt\nYour Bolt code is 4410. Don't share it." to "4410",
+        "Google\nG-482913 is your Google verification code." to "482913",
+        "monobank\nКод для входу: 7731" to "7731",
+        "Ваш код підтвердження\n553 201" to "553201",
+        "Viber\nОлена: привіт, як справи?" to null,
+        "Viber\nОлена: мій номер 067 123 45 67" to null,
+        "Gmail · Nova Poshta\nКод отримання посилки 4471" to "4471",
+        "Сповіщення від банку\nСписано 249,90 грн. Баланс 1200 грн" to null,
+    ))
+
+    @Test fun `finds a code in a text even when its digits are grouped`() {
+        assertEquals(true, CodeDetector.textContains("Ваш код: 482 913", "482913"))
+        assertEquals(true, CodeDetector.textContains("Code 482-913", "482913"))
+        assertEquals(true, CodeDetector.textContains("Код 482913.", "482913"))
+        assertEquals(false, CodeDetector.textContains("Код 482 914", "482913"))
+        assertEquals(false, CodeDetector.textContains("No code here", "482913"))
+    }
+
     @Test fun `the code next to the keyword wins over other numbers`() = check(listOf(
         "Переказ 1200 грн на картку *5521. Код підтвердження: 904412" to "904412",
         "Ваш код 4829. Довідка: 0800 500 335" to "4829",

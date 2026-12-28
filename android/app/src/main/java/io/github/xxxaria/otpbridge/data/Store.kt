@@ -69,6 +69,63 @@ class Store(private val context: Context, private val crypto: Crypto) {
             changed()
         }
 
+    // ── Sources ──────────────────────────────────────────────────────
+
+    /** Read codes from incoming SMS. */
+    var smsEnabled: Boolean
+        get() = prefs.getBoolean("sms_enabled", true)
+        set(value) {
+            prefs.edit().putBoolean("sms_enabled", value).apply()
+            changed()
+        }
+
+    /** Apps whose notifications are checked for codes (package names). */
+    var sourceApps: Set<String>
+        get() = prefs.getStringSet("source_apps", emptySet())!!.toSet()
+        set(value) {
+            prefs.edit().putStringSet("source_apps", value.toSet()).apply()
+            changed()
+        }
+
+    /**
+     * Apps shown in the source list (ticked or not). Starts with the installed apps from
+     * [initial] so the user only has to tick them.
+     */
+    fun listedApps(initial: () -> List<String>): List<String> {
+        if (!prefs.contains("listed_apps")) {
+            prefs.edit().putString("listed_apps", JSONArray(initial()).toString()).apply()
+        }
+        val arr = JSONArray(prefs.getString("listed_apps", "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }
+    }
+
+    fun setListedApps(apps: List<String>) {
+        prefs.edit().putString("listed_apps", JSONArray(apps.distinct()).toString()).apply()
+        changed()
+    }
+
+    /** Remove the notification that carried a code once a laptop got the code. */
+    var dismissAfterSend: Boolean
+        get() = prefs.getBoolean("dismiss_after_send", false)
+        set(value) {
+            prefs.edit().putBoolean("dismiss_after_send", value).apply()
+            changed()
+        }
+
+    /** When Android last hid a code from one of the source apps (and from which app). */
+    val hiddenSeen: Pair<Long, String>?
+        get() = prefs.getLong("hidden_at", 0).takeIf { it > 0 }?.let { it to prefs.getString("hidden_app", "")!! }
+
+    fun markHidden(appLabel: String) {
+        prefs.edit().putLong("hidden_at", System.currentTimeMillis()).putString("hidden_app", appLabel).apply()
+        changed()
+    }
+
+    fun clearHidden() {
+        prefs.edit().remove("hidden_at").remove("hidden_app").apply()
+        changed()
+    }
+
     val phoneName: String
         get() = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
             ?.takeIf { it.isNotBlank() } ?: Build.MODEL

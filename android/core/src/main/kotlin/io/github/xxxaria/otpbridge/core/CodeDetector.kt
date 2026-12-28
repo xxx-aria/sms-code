@@ -58,6 +58,12 @@ object CodeDetector {
             ?.first?.code
     }
 
+    /** Whether [text] shows [code], also when its digits are grouped ("482 913", "482-913"). */
+    fun textContains(text: String, code: String): Boolean =
+        text.replace(GROUP_SEPARATOR, "").contains(code)
+
+    private val GROUP_SEPARATOR = Regex("(?<=[0-9])[ \\-\u00A0](?=[0-9])")
+
     private fun distance(c: Candidate, k: IntRange): Int = when {
         k.last < c.start -> c.start - k.last - 1
         k.first >= c.end -> k.first - c.end

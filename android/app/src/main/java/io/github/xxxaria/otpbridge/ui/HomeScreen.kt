@@ -75,13 +75,14 @@ import io.github.xxxaria.otpbridge.BuildConfig
 import io.github.xxxaria.otpbridge.OtpApp
 import io.github.xxxaria.otpbridge.R
 import io.github.xxxaria.otpbridge.data.Laptop
+import io.github.xxxaria.otpbridge.notify.AppSources
 import io.github.xxxaria.otpbridge.tile.PauseTileService
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onPair: (PairMode) -> Unit) {
+fun HomeScreen(onPair: (PairMode) -> Unit, onSources: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as OtpApp
     val version by app.store.version.collectAsState()
@@ -98,6 +99,14 @@ fun HomeScreen(onPair: (PairMode) -> Unit) {
     // Read fresh on every change and every return to the app (permissions may have changed).
     val laptops = remember(version, resumed) { app.store.laptops().sortedBy { it.pairedAt } }
     val active = remember(version, resumed) { app.store.active }
+    val sourceNames = remember(version, resumed) {
+        (if (app.store.smsEnabled) listOf("SMS") else emptyList()) +
+            app.store.sourceApps.map { AppSources.label(context, it) }.sorted()
+    }
+    val readAccess = remember(version, resumed) { AppSources.canReadNotifications(context) }
+    val seeHidden = remember(version, resumed) { AppSources.canSeeHiddenCodes(context) }
+    if (seeHidden == true && app.store.hiddenSeen != null) app.store.clearHidden()
+    val sourcesProblem = app.store.sourceApps.isNotEmpty() && (!readAccess || seeHidden == false)
 
     Scaffold(
         topBar = { LargeTopAppBar(title = { Text(context.getString(R.string.app_name)) }) },
@@ -107,9 +116,25 @@ fun HomeScreen(onPair: (PairMode) -> Unit) {
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            StatusCard(active) {
+            StatusCard(active, sourceNames) {
                 app.store.active = it
                 PauseTileService.requestRefresh(context)
+            }
+
+            Section("Code sources") {
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    leadingContent = {
+                        Icon(if (sourcesProblem) Icons.Filled.Warning else Icons.Filled.Sms, null,
+                            tint = if (sourcesProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    },
+                    headlineContent = { Text(sourceNames.joinToString(", ").ifEmpty { "None: nothing is sent" }) },
+                    supportingContent = {
+                        Text(if (sourcesProblem) "Needs attention: notification access or hidden codes"
+                             else "Choose SMS and the apps that send you codes")
+                    },
+                    trailingContent = { TextButton(onClick = onSources) { Text("Manage") } },
+                )
             }
 
             Section("Laptops") {
@@ -177,7 +202,7 @@ fun HomeScreen(onPair: (PairMode) -> Unit) {
 }
 
 @Composable
-private fun StatusCard(active: Boolean, onChange: (Boolean) -> Unit) {
+private fun StatusCard(active: Boolean, sources: List<String>, onChange: (Boolean) -> Unit) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -188,7 +213,11 @@ private fun StatusCard(active: Boolean, onChange: (Boolean) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(if (active) "Sending codes" else "Paused", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (active) "Codes from SMS appear on your laptop." else "Codes stay on the phone until you resume.",
+                    when {
+                        !active -> "Codes stay on the phone until you resume."
+                        sources.isEmpty() -> "No sources chosen yet."
+                        else -> "Codes from ${sources.joinToString(", ")} appear on your laptop."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
