@@ -91,10 +91,36 @@ def test_install_success(fake):
 
 
 def test_status(fake):
-    fake({"shell dumpsys": PACKAGE_OUT, "shell getprop": "16\n"})
+    fake({
+        "shell dumpsys": PACKAGE_OUT,
+        "shell getprop": "16\n",
+        "shell settings": "com.other/.Listener:io.github.xxxaria.otpbridge/io.github.xxxaria.otpbridge.notify.CodeListener\n",
+        "shell cmd": "RECEIVE_SENSITIVE_NOTIFICATIONS: allow; time=+2m\n",
+    })
     s = phone.status(phone.Device("s", "device", "SM S948B"))
     assert s.installed_version == "0.1.0" and s.sms_granted and not s.notifications_granted
+    assert s.notification_access and s.hidden_codes
     assert s.android == "16"
+
+
+def test_status_without_notification_permissions(fake):
+    fake({"shell dumpsys": PACKAGE_OUT, "shell settings": "null\n",
+          "shell cmd": "RECEIVE_SENSITIVE_NOTIFICATIONS: default\n"})
+    s = phone.status(phone.Device("s", "device", "m"))
+    assert not s.notification_access and not s.hidden_codes
+
+
+def test_allow_hidden_codes_and_notification_access(fake):
+    adb = fake({})
+    device = phone.Device("s", "device", "m")
+    phone.allow_hidden_codes(device)
+    phone.enable_notification_access(device)
+    assert adb.calls[0] == ("shell", "cmd", "appops", "set", "--user", "0", phone.PACKAGE,
+                            "RECEIVE_SENSITIVE_NOTIFICATIONS", "allow")
+    # off and on again, so Android re-checks the permission
+    assert adb.calls[1][:4] == ("shell", "cmd", "notification", "disallow_listener")
+    assert adb.calls[2][:4] == ("shell", "cmd", "notification", "allow_listener")
+    assert adb.calls[2][4] == phone.LISTENER
 
 
 def test_source_dir_memory(tmp_path):

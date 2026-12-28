@@ -22,7 +22,8 @@ PREPARE = """[bold]On the phone, once:[/]
 AFTER = """[bold]On the phone, in OTP Bridge:[/]
  • Setup → allow [bold]Read incoming SMS[/] and [bold]Work in the background[/].
  • Samsung: App info → Battery → [bold]Unrestricted[/].
- • Then pair: run [cmd]otp pair[/] here and tap [bold]Pair a laptop[/] in the app.
+ • [bold]Code sources[/] → tick the apps that send you codes (Viber, Messages, Gmail…).
+ • Not paired yet? Run [cmd]otp pair[/] here and tap [bold]Pair a laptop[/] in the app.
 
 [bold]When done:[/] turn [bold]Wireless debugging[/] off and [bold]Auto Blocker[/] back on."""
 
@@ -84,6 +85,27 @@ def _get_apk(rebuild: bool):
     return apk
 
 
+def _notification_permissions(device: phone.Device, ask: bool) -> None:
+    """Allow hidden codes (adb-only app-op), then (re)enable notification access so Android
+    re-checks it. Asks first when notification access is not on yet."""
+    phone.allow_hidden_codes(device)
+    ok("Android will no longer hide codes in notifications from OTP Bridge.")
+    if phone.notification_access_enabled(device):
+        phone.enable_notification_access(device)  # off and on: Android re-checks the permission
+        ok("Notification access refreshed.")
+        return
+    if not ask:
+        hint("Notification access is off: codes from apps (Viber, Gmail…) are not read. Run otp phone setup.")
+        return
+    console.print("\nTo read codes from apps like Viber or Gmail, OTP Bridge needs [bold]notification access[/].")
+    hint("Only the code and the app name leave the phone. You can turn it off later in the phone settings.")
+    if _ask(questionary.confirm("Turn on notification access now?", default=True, **Q)):
+        phone.enable_notification_access(device)
+        ok("Notification access is on.")
+    else:
+        hint("Skipped. Codes from apps will not be read; SMS still works.")
+
+
 def setup() -> int:
     if phone.adb_path() is None:
         fail("adb was not found.", "It is part of the Android SDK: ~/Android/Sdk/platform-tools/adb")
@@ -97,6 +119,7 @@ def setup() -> int:
         with console.status("Installing OTP Bridge on the phone…"):
             phone.install(device, apk)
         ok("OTP Bridge is installed on the phone.")
+        _notification_permissions(device, ask=True)
         phone.launch(device)
     except phone.PhoneError as exc:
         fail(str(exc))
@@ -117,6 +140,7 @@ def update(rebuild: bool) -> int:
         with console.status("Installing the new version…"):
             phone.install(device, apk)
         ok(f"Updated OTP Bridge on {device.model or device.serial}. Pairings are kept.")
+        _notification_permissions(device, ask=False)
         hint("Turn Wireless debugging off again when you are done.")
         return 0
     except phone.PhoneError as exc:
@@ -156,6 +180,8 @@ def check() -> int:
         line(s.sms_granted, "Can read incoming SMS", "In the app: Setup → Read incoming SMS → Allow")
         line(s.battery_exempt, "Allowed to work in the background",
              "In the app: Setup → Work in the background → Allow")
+        line(s.notification_access, "Can read notifications (for Viber, Gmail…)", "otp phone setup")
+        line(s.hidden_codes, "Android shows it the codes it hides in notifications", "otp phone setup")
         line(s.notifications_granted, "Can report delivery problems (optional)",
              "In the app: Setup → Tell me about delivery problems → Allow")
     console.print()

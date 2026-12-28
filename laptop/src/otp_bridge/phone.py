@@ -18,6 +18,8 @@ from otp_bridge import paths
 
 PACKAGE = "io.github.xxxaria.otpbridge"
 ACTIVITY = f"{PACKAGE}/.ui.MainActivity"
+LISTENER = f"{PACKAGE}/{PACKAGE}.notify.CodeListener"
+HIDDEN_CODES_OP = "RECEIVE_SENSITIVE_NOTIFICATIONS"
 
 
 class PhoneError(RuntimeError):
@@ -182,6 +184,35 @@ def install(device: Device, apk: Path) -> None:
         raise PhoneError(text or "Installation failed.")
 
 
+def allow_hidden_codes(device: Device) -> None:
+    """Android 15+ hides codes in notifications from apps like ours unless this app-op is
+    allowed. Only adb can allow it. It survives reboots and app updates."""
+    result = _adb("shell", "cmd", "appops", "set", "--user", "0", PACKAGE, HIDDEN_CODES_OP, "allow",
+                  serial=device.serial, timeout=20)
+    if result.returncode != 0 or result.stderr.strip():
+        raise PhoneError(result.stderr.strip() or "Could not allow hidden codes.")
+
+
+def hidden_codes_allowed(device: Device) -> bool:
+    out = _adb("shell", "cmd", "appops", "get", PACKAGE, HIDDEN_CODES_OP, serial=device.serial, timeout=20).stdout
+    return f"{HIDDEN_CODES_OP}: allow" in out
+
+
+def enable_notification_access(device: Device) -> None:
+    """Turn on "notification access" for OTP Bridge. Turning it off and on again makes
+    Android re-check the hidden-codes permission (it is only checked at that moment)."""
+    _adb("shell", "cmd", "notification", "disallow_listener", LISTENER, serial=device.serial, timeout=20)
+    result = _adb("shell", "cmd", "notification", "allow_listener", LISTENER, serial=device.serial, timeout=20)
+    if result.returncode != 0 or result.stderr.strip():
+        raise PhoneError(result.stderr.strip() or "Could not turn on notification access.")
+
+
+def notification_access_enabled(device: Device) -> bool:
+    out = _adb("shell", "settings", "get", "secure", "enabled_notification_listeners",
+               serial=device.serial, timeout=20).stdout
+    return any(item.strip() in (LISTENER, f"{PACKAGE}/.notify.CodeListener") for item in out.split(":"))
+
+
 def launch(device: Device) -> None:
     _adb("shell", "am", "start", "-n", ACTIVITY, serial=device.serial, timeout=20)
 
@@ -196,6 +227,8 @@ class PhoneStatus:
     sms_granted: bool
     notifications_granted: bool
     battery_exempt: bool
+    notification_access: bool
+    hidden_codes: bool
     android: str
 
 
@@ -210,5 +243,7 @@ def status(device: Device) -> PhoneStatus:
         sms_granted="android.permission.RECEIVE_SMS: granted=true" in pkg,
         notifications_granted="android.permission.POST_NOTIFICATIONS: granted=true" in pkg,
         battery_exempt=PACKAGE in whitelist,
+        notification_access=notification_access_enabled(device),
+        hidden_codes=hidden_codes_allowed(device),
         android=android,
     )
