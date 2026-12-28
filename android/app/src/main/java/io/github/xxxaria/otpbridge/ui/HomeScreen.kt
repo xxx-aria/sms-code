@@ -161,6 +161,20 @@ fun HomeScreen(onPair: (PairMode) -> Unit, onSources: () -> Unit) {
                 }
             }
 
+            Section("Away from home") {
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    headlineContent = { Text("Use the relay") },
+                    supportingContent = {
+                        Text("When the laptop is not on the same Wi-Fi, send the code through ntfy.sh. " +
+                            "It is end-to-end encrypted: the relay sees only scrambled data.")
+                    },
+                    trailingContent = {
+                        Switch(checked = app.store.relayEnabled, onCheckedChange = { app.store.relayEnabled = it })
+                    },
+                )
+            }
+
             Checklist(resumed)
 
             Text(
@@ -237,11 +251,13 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun LaptopRow(l: Laptop, onRemove: () -> Unit) {
     val status = when {
-        l.lastError != null && l.lastErrorAt >= l.lastOk -> l.lastError
+        l.lastError != null && l.lastErrorAt >= maxOf(l.lastOk, l.lastRelay) -> l.lastError
+        l.lastRelay > l.lastOk -> "Last code sent via the relay " +
+            DateUtils.getRelativeTimeSpanString(l.lastRelay).toString().lowercase() + " (no receipt)"
         l.lastOk > 0 -> "Last code delivered " + DateUtils.getRelativeTimeSpanString(l.lastOk).toString().lowercase()
         else -> "Paired. No code sent yet."
     }
-    val problem = l.lastError != null && l.lastErrorAt >= l.lastOk
+    val problem = l.lastError != null && l.lastErrorAt >= maxOf(l.lastOk, l.lastRelay)
     ListItem(
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         leadingContent = { Icon(if (problem) Icons.Filled.Warning else Icons.Filled.Laptop, null,

@@ -8,6 +8,7 @@ import io.github.xxxaria.otpbridge.data.Store
 import io.github.xxxaria.otpbridge.deliver.Delivery
 import io.github.xxxaria.otpbridge.deliver.Notifier
 import io.github.xxxaria.otpbridge.net.Discovery
+import io.github.xxxaria.otpbridge.net.LocalNetwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +37,6 @@ class OtpApp : Application() {
         store = Store(this, crypto)
         discovery = Discovery(this)
         notifier = Notifier(this)
-        delivery = Delivery(store, protocol, discovery, notifier)
+        delivery = Delivery(store, protocol, discovery, notifier, LocalNetwork(this))
     }
 }

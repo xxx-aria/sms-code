@@ -79,7 +79,8 @@ class PairViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val welcome = app.protocol.openWelcome(secret, link.laptopKey, result.body)
                 app.store.saveLaptop(Laptop(link.laptopId, welcome.name, Crypto.b64e(link.laptopKey),
-                    listOf(host) + link.hosts.filter { it != host }, link.port, welcome.topic.ifEmpty { link.topic }))
+                    listOf(host) + link.hosts.filter { it != host }, link.port, welcome.topic.ifEmpty { link.topic },
+                    relay = welcome.relay))
                 PairStep.Done(welcome.name)
             } catch (e: ProtocolException) {
                 PairStep.Failed("The answer did not come from that laptop. Pairing stopped.")
@@ -153,7 +154,7 @@ class PairViewModel(application: Application) : AndroidViewModel(application) {
                 if (reply.status != 200) return@withContext PairStep.Failed(explain(reply.error))
                 val welcome = app.protocol.openWelcome(secret, s.laptopKey, reply.body)
                 app.store.saveLaptop(Laptop(welcome.id, welcome.name, Crypto.b64e(s.laptopKey), listOf(s.laptop.host),
-                    if (welcome.port > 0) welcome.port else s.laptop.port, welcome.topic))
+                    if (welcome.port > 0) welcome.port else s.laptop.port, welcome.topic, relay = welcome.relay))
                 PairStep.Done(welcome.name)
             } catch (e: IOException) {
                 PairStep.Failed(UNREACHABLE)

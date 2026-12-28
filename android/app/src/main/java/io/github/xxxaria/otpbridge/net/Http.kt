@@ -36,3 +36,21 @@ fun postJson(url: String, body: JSONObject, connectTimeoutMs: Int = 1500, readTi
         conn.disconnect()
     }
 }
+
+/** POST a text body (the relay). Returns the HTTP status; throws [IOException] if unreachable. */
+fun postText(url: String, body: String, headers: Map<String, String>, connectTimeoutMs: Int = 3000,
+             readTimeoutMs: Int = 4000): Int {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    try {
+        conn.requestMethod = "POST"
+        conn.connectTimeout = connectTimeoutMs
+        conn.readTimeout = readTimeoutMs
+        conn.doOutput = true
+        conn.useCaches = false
+        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        return conn.responseCode
+    } finally {
+        conn.disconnect()
+    }
+}

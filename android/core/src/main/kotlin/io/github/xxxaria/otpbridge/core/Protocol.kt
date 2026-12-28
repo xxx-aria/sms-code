@@ -12,6 +12,7 @@ import java.security.MessageDigest
 const val PROTOCOL_VERSION = 1
 const val SECRET_SIZE = 16
 const val SAS_NONCE_SIZE = 32
+const val DEFAULT_RELAY = "https://ntfy.sh"
 
 private val TOPIC_RE = Regex("^[A-Za-z0-9_-]{1,64}$")
 
@@ -69,7 +70,7 @@ data class PairLink(
 }
 
 /** What the laptop says after a successful pairing (opened from a sealed reply). */
-data class Welcome(val id: String, val name: String, val topic: String, val port: Int)
+data class Welcome(val id: String, val name: String, val topic: String, val port: Int, val relay: String = DEFAULT_RELAY)
 
 class Protocol(private val crypto: Crypto) {
 
@@ -110,7 +111,8 @@ class Protocol(private val crypto: Crypto) {
     fun openWelcome(phoneSecret: ByteArray, laptopKey: ByteArray, reply: JSONObject): Welcome {
         val w = openSealed(phoneSecret, laptopKey, reply)
         if (!w.optBoolean("ok")) throw ProtocolException("rejected")
-        return Welcome(w.getString("id"), w.optString("name", "Laptop"), w.optString("topic", ""), w.optInt("port", 0))
+        return Welcome(w.getString("id"), w.optString("name", "Laptop"), w.optString("topic", ""), w.optInt("port", 0),
+            w.optString("relay", DEFAULT_RELAY).trimEnd('/').ifEmpty { DEFAULT_RELAY })
     }
 
     fun buildSasStart(phoneSecret: ByteArray, code: String, phoneName: String): JSONObject = JSONObject()

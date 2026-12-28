@@ -5,7 +5,9 @@ import io.github.xxxaria.otpbridge.core.Protocol
 import io.github.xxxaria.otpbridge.data.Laptop
 import io.github.xxxaria.otpbridge.data.Store
 import io.github.xxxaria.otpbridge.net.Discovery
+import io.github.xxxaria.otpbridge.net.LocalNetwork
 import io.github.xxxaria.otpbridge.net.postJson
+import io.github.xxxaria.otpbridge.net.postText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,14 +19,17 @@ data class Outcome(val laptopId: String, val laptopName: String, val ok: Boolean
 
 /**
  * Sends one code to every paired laptop, in parallel. Only the code and the source
- * name are sent, encrypted for each laptop separately. Nothing is kept afterwards
- * except a short-lived memory of recent codes to avoid sending the same code twice.
+ * name are sent, encrypted for each laptop separately. Directly over the local network
+ * first; if the laptop can't be reached that way, the same encrypted envelope goes
+ * through its ntfy relay. Nothing is kept afterwards except a short-lived memory of
+ * recent codes to avoid sending the same code twice.
  */
 class Delivery(
     private val store: Store,
     private val protocol: Protocol,
     private val discovery: Discovery,
     private val notifier: Notifier,
+    private val localNetwork: LocalNetwork,
 ) {
     private val recent = LinkedHashMap<String, Long>()
 
@@ -69,17 +74,41 @@ class Delivery(
             return interpret(laptop, host, result.status, result.body, seq, secret, result.error)
         }
 
-        for (host in laptop.hosts) {
-            attempt(host)?.let { return it }
+        val onLocalNetwork = localNetwork.available()
+        if (onLocalNetwork) {
+            for (host in laptop.hosts) {
+                attempt(host)?.let { return it }
+            }
+            // Not where it used to be: look it up on the local network by its id.
+            val found = discovery.find(laptop.id, timeoutMs = 2000)
+            if (found != null && found.host !in tried) {
+                attempt(found.host)?.let { return it }
+            }
         }
-        // Not where it used to be: look it up on the local network by its id.
-        val found = discovery.find(laptop.id)
-        if (found != null && found.host !in tried) {
-            attempt(found.host)?.let { return it }
+        // Elsewhere (mobile data, another Wi-Fi, guest network): the same envelope via the relay.
+        if (store.relayEnabled && laptop.topic.isNotEmpty()) {
+            sendViaRelay(laptop, envelope)?.let { return it }
         }
-        val message = "${laptop.name} is not reachable. Is it on, and on the same Wi-Fi?"
+        val message = when {
+            !store.relayEnabled -> "${laptop.name} is not reachable on this network, and the relay is off."
+            onLocalNetwork -> "${laptop.name} is not reachable, directly or via the relay. Is it on and online?"
+            else -> "No Wi-Fi, and the relay could not be reached. Is the phone online?"
+        }
         store.updateLaptop(laptop.id) { it.copy(lastError = message, lastErrorAt = System.currentTimeMillis()) }
         return Outcome(laptop.id, laptop.name, false, message)
+    }
+
+    /** ntfy only sees ciphertext. It returns no receipt from the laptop. */
+    private fun sendViaRelay(laptop: Laptop, envelope: org.json.JSONObject): Outcome? {
+        val status = try {
+            postText("${laptop.relay}/${laptop.topic}", envelope.toString(),
+                mapOf("Firebase" to "no", "Content-Type" to "text/plain; charset=utf-8"))
+        } catch (e: IOException) {
+            return null
+        }
+        if (status !in 200..299) return null
+        store.updateLaptop(laptop.id) { it.copy(lastRelay = System.currentTimeMillis(), lastError = null) }
+        return Outcome(laptop.id, laptop.name, true, "Sent via the relay (no receipt)")
     }
 
     private fun interpret(laptop: Laptop, host: String, status: Int, body: org.json.JSONObject, seq: Long,

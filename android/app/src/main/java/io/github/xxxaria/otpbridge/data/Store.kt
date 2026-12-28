@@ -6,6 +6,7 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.github.xxxaria.otpbridge.core.Crypto
+import io.github.xxxaria.otpbridge.core.DEFAULT_RELAY
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -28,6 +29,8 @@ data class Laptop(
     val lastOk: Long = 0,
     val lastError: String? = null,
     val lastErrorAt: Long = 0,
+    val relay: String = DEFAULT_RELAY,
+    val lastRelay: Long = 0, // last code handed to the relay (no receipt comes back)
 ) {
     val rawKey: ByteArray get() = Crypto.b64d(key, 32)
 
@@ -35,6 +38,7 @@ data class Laptop(
         .put("id", id).put("name", name).put("key", key).put("hosts", JSONArray(hosts)).put("port", port)
         .put("topic", topic).put("pairedAt", pairedAt).put("lastOk", lastOk)
         .put("lastError", lastError ?: JSONObject.NULL).put("lastErrorAt", lastErrorAt)
+        .put("relay", relay).put("lastRelay", lastRelay)
 
     companion object {
         fun fromJson(o: JSONObject) = Laptop(
@@ -43,6 +47,7 @@ data class Laptop(
             port = o.getInt("port"), topic = o.optString("topic"), pairedAt = o.optLong("pairedAt"),
             lastOk = o.optLong("lastOk"), lastError = if (o.isNull("lastError")) null else o.optString("lastError"),
             lastErrorAt = o.optLong("lastErrorAt"),
+            relay = o.optString("relay", DEFAULT_RELAY), lastRelay = o.optLong("lastRelay"),
         )
     }
 }
@@ -103,6 +108,14 @@ class Store(private val context: Context, private val crypto: Crypto) {
         prefs.edit().putString("listed_apps", JSONArray(apps.distinct()).toString()).apply()
         changed()
     }
+
+    /** When a laptop can't be reached directly, send the encrypted code through its ntfy relay. */
+    var relayEnabled: Boolean
+        get() = prefs.getBoolean("relay_enabled", true)
+        set(value) {
+            prefs.edit().putBoolean("relay_enabled", value).apply()
+            changed()
+        }
 
     /** Remove the notification that carried a code once a laptop got the code. */
     var dismissAfterSend: Boolean

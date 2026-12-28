@@ -28,7 +28,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 | б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
 | в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | done |
 | г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | done |
-| ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | next |
+| ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | built, testing on the phone |
 | д | macOS preparation: platform layer for clipboard/popup/autostart | |
 | — | Final README: install, pairing, modes, pause, removal | |
 
@@ -61,7 +61,20 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   extension: while the popup is visible). `Popup.__repr__` hides the code. Tests assert that
   codes never reach logs. Fallback notifications are `transient` (not kept in the tray).
 - **Settings are re-read for every code**, so `otp set …` needs no restart (except `port`).
-- **Relay policy (stage ґ):** ntfy only when direct LAN delivery fails (ntfy sees less metadata).
+- **Relay (stage ґ):** ntfy only when direct delivery fails (ntfy sees less metadata). The
+  phone posts the **same** encrypted code envelope (compact JSON text, header `Firebase: no`)
+  to `<relay>/<topic>`; no receipt comes back ("Sent via the relay (no receipt)"). On mobile
+  data (no Wi-Fi/Ethernet) the phone skips direct attempts; on Wi-Fi it tries known hosts,
+  then a 2 s NSD lookup, then the relay. The laptop (`relay.py`) keeps one streaming
+  subscription `GET <relay>/<topic>/json?since=…` (since=2m after a restart, then the last
+  message id), verifies each message like `POST /v1/code`, and drops relay copies of codes
+  that already arrived directly (replay). ntfy's default cache is used (ciphertext only,
+  useless after 2 min, replays refused) so a brief disconnect loses nothing. Settings:
+  `relay` on/off, `relay-server` (https only, default https://ntfy.sh); the pairing welcome
+  carries `relay` so the phone uses the same server (phones paired earlier default to
+  ntfy.sh). Phone switch: Home → "Away from home → Use the relay" (default on). Pairing
+  still needs the same Wi-Fi. Verified against the real ntfy.sh from the laptop (publish
+  0.3 s, received).
 - **Android targetSdk 36** (stage в): Android 17 delays all SMS OTPs by 3 h only for apps
   targeting 37; WebOTP/SMS-Retriever-format SMS are delayed for everyone → fall back to reading
   the default SMS app's notification. Hidden OTPs in notifications (Android 15+) need
@@ -146,7 +159,7 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   notification; for SMS, the listener removes the SMS app's notification whose text contains
   the code digits (grouped digits allowed, retried for 5 s).
 - SMS + Messages notification with the same code: sent once (90 s duplicate window).
-- App version 0.2.0 (versionCode 2) adds notifications; 0.2.1 accepts codes split into small groups right after the keyword ("Ваш код: 69 67 1488"; phone numbers have 9+ digits); 0.3.0 adds letter codes; 0.3.1 hyphenated letter codes. Laptop/extension 0.2.1 (log out/in once).
+- App version 0.2.0 (versionCode 2) adds notifications; 0.2.1 accepts codes split into small groups right after the keyword ("Ваш код: 69 67 1488"; phone numbers have 9+ digits); 0.3.0 adds letter codes; 0.3.1 hyphenated letter codes; 0.4.0 the relay. Laptop otp 0.3.0, extension 0.2.1.
 - Verified on the phone (2026-12-28): Gmail and Google Messages (shown as "Сообщения", the
   phone UI is Russian) codes reach the laptop; `otp phone check` shows notification access
   and the hidden-codes app-op as allowed; dismissal works. Samsung turns Wireless debugging
@@ -178,6 +191,7 @@ laptop/                            Python package (uv project), Python ≥ 3.12
     sas_words.py                   the 256 words (must match the Android app)
     receiver.py                    aiohttp endpoint /v1/info, /v1/code, /v1/pair, /v1/pair/sas/*
     discovery.py                   mDNS announce (laptop) + browse (fake phone)
+    relay.py                       ntfy relay subscription (RelayListener)
     netinfo.py                     LAN addresses/networks (ifaddr)
     qr.py                          QR code in the terminal (segno, black on white)
     pair_ui.py                     otp pair / devices / unpair screens
@@ -202,13 +216,14 @@ Everyday: `otp` (menu), `otp status`, `otp mode [copy|popup|both]`, `otp pause [
 Look: `otp style [card|pill|bold|minimal]`, `otp position [top-left|top|top-right|center|bottom-left|bottom|bottom-right]`.
 Settings: `otp set` (table), `otp set <key> <value>`, `otp set defaults`.
 Keys: `mode`, `clear` (10–600 s), `popup-time` (3–120 s), `style`, `position`, `size`
-(small|normal|large), `theme` (auto|light|dark), `monitor` (active|primary), `name`, `relay`, `port`.
+(small|normal|large), `theme` (auto|light|dark), `monitor` (active|primary), `name`, `relay`,
+`relay-server`, `port`.
 Service: `otp start|stop|restart`, `otp autostart on|off`, `otp logs [-f]`, `otp doctor`,
 `otp uninstall [--yes] [--purge]`, `otp help`, `otp version`.
 Phones: `otp pair [--uri]`, `otp devices`, `otp unpair [name|id] [--yes]`,
 `otp phone setup | update [--no-rebuild] | check`.
 Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it),
-`otp dev fake-phone pair <link> | pair --code 123-456 [--host] | send [code] [-s Source] [--age s] | replay | laptops | forget`.
+`otp dev fake-phone pair <link> | pair --code 123-456 [--host] | send [code] [-s Source] [--age s] [--via auto|lan|relay] | replay | laptops | forget`.
 
 ## Files on the laptop (outside the repo)
 
@@ -235,9 +250,10 @@ Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it),
   `OTP_BRIDGE_GNOME_IT=1 uv run pytest tests/test_gnome_headless.py -s` (prints the screenshot
   folder), then `/usr/bin/python3 tests/gnome/contact_sheet.py <folder>` → `styles-sheet.png`.
 - A changed extension is loaded by GNOME only after **log out / log in** (Wayland).
-- Bump the version in **three places** together: `laptop/pyproject.toml`,
-  `otp_bridge/__init__.py`, `extension/metadata.json` + `VERSION` in `extension.js`
-  (a test checks they match).
+- The extension has its **own version** (`desktop/gnome.py: EXTENSION_VERSION`, plus
+  `extension/metadata.json` and `VERSION` in `extension.js`; a test checks they match). Bump
+  it only when the extension changes (that needs a log out/in); the `otp` version
+  (`laptop/pyproject.toml` + `otp_bridge/__init__.py`) is independent.
 
 ## Gotchas learned
 
