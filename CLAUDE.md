@@ -65,6 +65,11 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   code = 6 digits that only select the session; security comes from a commit-then-reveal
   check of **4 words** (256-word list in `sas_words.py`, 32 bits), like Bluetooth numeric
   comparison. Pairing needs the same Wi-Fi (relay pairing may come in stage ґ).
+- **QR is scanned only inside the Android app** (stage в): no `otpbridge://` system deep
+  link, so a web page or a stranger's QR code cannot trigger a pairing prompt (pairing a
+  phone with an attacker's laptop would send them the codes). Before pairing, the app shows
+  the laptop name and asks to confirm. Verified: the terminal QR scans fine from the
+  screen with the S26 camera (a generic scanner just can't open the scheme).
 - **Replay protection:** one monotonically increasing `seq` per phone (shared across its
   laptops), persisted on the laptop in `devices.json`; accepted only if greater than the
   last one, and only after every other check passed. Plus the 2-minute age limit
