@@ -11,6 +11,11 @@ dependencies = [
     "platformdirs>=4.3",
     "tomli-w>=1.1",
     "dbus-fast>=2.30; sys_platform == 'linux'",
+    "pynacl>=1.5",
+    "aiohttp>=3.11",
+    "zeroconf>=0.140",
+    "segno>=1.6",
+    "ifaddr>=0.2",
 ]
 
 [project.scripts]

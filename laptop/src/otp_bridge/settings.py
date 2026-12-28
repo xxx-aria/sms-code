@@ -9,10 +9,8 @@ from __future__ import annotations
 import difflib
 import json
 import logging
-import os
 import re
 import socket
-import tempfile
 import time
 import tomllib
 from dataclasses import asdict, dataclass, field, fields
@@ -22,6 +20,7 @@ from typing import Any, Callable
 import tomli_w
 
 from otp_bridge import paths
+from otp_bridge.fileio import atomic_write
 
 log = logging.getLogger(__name__)
 
@@ -161,19 +160,6 @@ def spec_for(key: str) -> Spec:
 # ── Load / save ───────────────────────────────────────────────────────
 
 
-def _atomic_write(path: Path, data: bytes, mode: int = 0o600) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
 def load_settings(path: Path | None = None) -> Settings:
     """Read settings; unknown keys are ignored and invalid values fall back to defaults."""
     path = path or paths.settings_file()
@@ -201,7 +187,7 @@ def load_settings(path: Path | None = None) -> Settings:
 def save_settings(settings: Settings, path: Path | None = None) -> None:
     path = path or paths.settings_file()
     header = b"# OTP Bridge settings. Edit with `otp set` or by hand.\n"
-    _atomic_write(path, header + tomli_w.dumps(asdict(settings)).encode(), mode=0o644)
+    atomic_write(path, header + tomli_w.dumps(asdict(settings)).encode(), mode=0o644)
 
 
 def update_setting(key: str, raw_value: str) -> tuple[Spec, Any]:
@@ -252,7 +238,7 @@ def load_pause(path: Path | None = None) -> PauseState:
 
 def save_pause(state: PauseState, path: Path | None = None) -> None:
     path = path or paths.state_file()
-    _atomic_write(path, json.dumps(asdict(state)).encode())
+    atomic_write(path, json.dumps(asdict(state)).encode())
 
 
 _DURATION_RE = re.compile(r"(\d+)\s*([smhd])")
