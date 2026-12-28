@@ -38,6 +38,25 @@ def _ask(question) -> str | None:
 def _connect_interactively() -> phone.Device | None:
     with console.status("Looking for the phone…"):
         device = phone.connected_device()
+    # Paired before? Then it only needs Wireless debugging switched on: wait for it.
+    while device is None and phone.paired_before():
+        warn("The phone is not visible. Is [bold]Wireless debugging[/] on? (Developer options → Wireless debugging)")
+        hint("Samsung turns it off by itself after a while or when the screen locks.")
+        choice = _ask(questionary.select(
+            "What now?",
+            choices=[
+                questionary.Choice("I turned it on: look again", "wait"),
+                questionary.Choice("Pair again with a code", "pair"),
+                questionary.Choice("Cancel", "cancel"),
+            ],
+            **Q,
+        ))
+        if choice in (None, "cancel"):
+            return None
+        if choice == "pair":
+            break
+        with console.status("Looking for the phone (up to 20 s)…"):
+            device = phone.connected_device(20)
     if device:
         ok(f"Phone connected: [bold]{device.model or device.serial}[/]")
         return device

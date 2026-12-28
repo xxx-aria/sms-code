@@ -166,6 +166,11 @@ def wait_for_device(seconds: float = 12) -> Device | None:
     return ready_device()
 
 
+def paired_before() -> bool:
+    """adb remembers phones it was paired with (Wireless debugging) in ~/.android/adb_known_hosts.pb."""
+    return (Path.home() / ".android" / "adb_known_hosts.pb").exists()
+
+
 def connected_device(seconds: float = 4) -> Device | None:
     """A ready phone, reconnecting automatically to one paired before (Wireless debugging on)."""
     return ready_device() or wait_for_device(seconds)
