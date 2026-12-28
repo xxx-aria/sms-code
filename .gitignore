@@ -1,0 +1,47 @@
+# ── Secrets: never commit ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+secrets/
+keys/
+# Runtime data of OTP Bridge, in case it is ever pointed inside the repo
+otp-bridge-data/
+
+# ── Python ────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ── Android / Gradle ──────────────────────────────────────────────────
+.gradle/
+local.properties
+*.apk
+*.aab
+*.idsig
+captures/
+.externalNativeBuild/
+.cxx/
+android/app/release/
+
+# ── Editors / OS ──────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store

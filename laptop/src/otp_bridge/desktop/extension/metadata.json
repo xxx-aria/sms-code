@@ -1,0 +1,9 @@
+{
+  "uuid": "otp-bridge@xxx-aria.github.io",
+  "name": "OTP Bridge",
+  "description": "Shows one-time codes from your phone and manages the clipboard for the OTP Bridge service.",
+  "shell-version": ["50"],
+  "session-modes": ["user", "unlock-dialog"],
+  "version-name": "0.1.0",
+  "url": "https://github.com/xxx-aria/sms-code"
+}

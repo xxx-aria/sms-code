@@ -1,0 +1,7 @@
+{
+  "uuid": "test-helper@otp-bridge.test",
+  "name": "OTP Bridge test helper",
+  "description": "Test-only: screenshots, clipboard reading and lock/unlock for integration tests in a headless GNOME Shell. Never installed for real use.",
+  "shell-version": ["50"],
+  "session-modes": ["user", "unlock-dialog"]
+}

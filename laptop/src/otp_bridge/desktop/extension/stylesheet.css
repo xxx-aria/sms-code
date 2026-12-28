@@ -1,0 +1,146 @@
+/* OTP Bridge popup styles.
+ * The accent colour follows the system setting (-st-accent-color).
+ * Sizes (small / normal / large) are applied from extension.js.
+ */
+
+/* ── Shared ─────────────────────────────────────────────────────────── */
+
+.otpb-popup {
+  border-radius: 22px;
+  padding: 14px 16px 12px 18px;
+  spacing: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.otpb-dark {
+  background-color: rgba(34, 34, 38, 0.97);
+  color: #f4f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.otpb-light {
+  background-color: rgba(252, 252, 253, 0.98);
+  color: #1d1d21;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.otpb-header,
+.otpb-footer,
+.otpb-meta {
+  spacing: 8px;
+}
+
+.otpb-icon {
+  icon-size: 16px;
+  color: -st-accent-color;
+}
+
+.otpb-source {
+  font-weight: 600;
+  font-size: 0.9em;
+}
+.otpb-dark .otpb-source { color: rgba(244, 244, 246, 0.72); }
+.otpb-light .otpb-source { color: rgba(29, 29, 33, 0.68); }
+
+/* No letter-spacing: St under-measures such text and would cut the digits. */
+.otpb-code {
+  font-weight: 800;
+  font-feature-settings: "tnum";
+}
+
+/* Clicking the digits copies them; hovering tints them. No negative margins:
+ * St does not support them. */
+.otpb-code-button {
+  padding: 0;
+  transition-duration: 120ms;
+}
+.otpb-code-button:hover .otpb-code { color: -st-accent-color; }
+
+.otpb-status {
+  font-size: 0.86em;
+  font-feature-settings: "tnum";
+}
+.otpb-dark .otpb-status { color: rgba(244, 244, 246, 0.6); }
+.otpb-light .otpb-status { color: rgba(29, 29, 33, 0.58); }
+.otpb-center { text-align: center; }
+
+.otpb-copy {
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-weight: 700;
+  transition-duration: 120ms;
+}
+.otpb-copy:hover { background-color: st-lighten(-st-accent-color, 7%); }
+.otpb-copy:active { background-color: st-darken(-st-accent-color, 7%); }
+.otpb-copy-box { spacing: 6px; }
+.otpb-copy-icon { icon-size: 14px; }
+
+.otpb-just-copied .otpb-copy {
+  background-color: #2ec27e;
+  color: #ffffff;
+}
+
+.otpb-close {
+  border-radius: 999px;
+  padding: 5px;
+  transition-duration: 120ms;
+}
+.otpb-close-icon { icon-size: 14px; }
+.otpb-dark .otpb-close { color: rgba(244, 244, 246, 0.55); }
+.otpb-dark .otpb-close:hover { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.otpb-light .otpb-close { color: rgba(29, 29, 33, 0.5); }
+.otpb-light .otpb-close:hover { background-color: rgba(0, 0, 0, 0.07); color: #000000; }
+
+.otpb-track {
+  height: 3px;
+  border-radius: 2px;
+  margin-top: 6px;
+}
+.otpb-dark .otpb-track { background-color: rgba(255, 255, 255, 0.08); }
+.otpb-light .otpb-track { background-color: rgba(0, 0, 0, 0.07); }
+
+.otpb-bar {
+  height: 3px;
+  border-radius: 2px;
+  background-color: -st-accent-color;
+}
+
+/* ── Card: the default, balanced look ───────────────────────────────── */
+
+.otpb-card .otpb-footer { margin-top: 2px; }
+
+/* ── Pill: compact capsule, great at the top centre ─────────────────── */
+
+.otpb-pill {
+  border-radius: 999px;
+  padding: 7px 8px 7px 18px;
+  spacing: 10px;
+}
+.otpb-pill .otpb-copy { padding: 9px; }
+
+/* ── Bold: large accent digits ──────────────────────────────────────── */
+
+.otpb-bold {
+  padding: 16px 18px 14px 18px;
+  spacing: 10px;
+  border-radius: 26px;
+}
+.otpb-bold .otpb-code {
+  color: -st-accent-color;
+}
+.otpb-bold .otpb-code-button:hover .otpb-code { color: st-lighten(-st-accent-color, 12%); }
+.otpb-bold .otpb-copy { padding: 10px 16px; border-radius: 14px; }
+
+/* ── Minimal: quiet, translucent ────────────────────────────────────── */
+
+.otpb-minimal {
+  padding: 10px 18px 10px 18px;
+  spacing: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.otpb-minimal.otpb-dark { background-color: rgba(20, 20, 24, 0.84); }
+.otpb-minimal.otpb-light { background-color: rgba(255, 255, 255, 0.9); }
+.otpb-minimal .otpb-meta { spacing: 4px; }
