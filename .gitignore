@@ -48,3 +48,4 @@ android/app/release/
 
 # Kotlin compiler session files
 .kotlin/
+android/dist/
