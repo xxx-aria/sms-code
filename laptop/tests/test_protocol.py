@@ -147,12 +147,13 @@ def test_pair_link_rejects_damage(mutate):
         PairLink.parse(mutate(uri))
 
 
-def test_pair_link_id_must_match_key():
+def test_pair_link_fits_a_small_qr_code():
+    import segno
+
     identity = Identity.load_or_create()
-    other = b64e(bytes(generate_key().public_key))
-    uri = PairLink(identity.id, bytes(identity.public_key), b"\x01" * 16, "L", (), 1, "t").to_uri()
-    with pytest.raises(ValueError, match="id does not match"):
-        PairLink.parse(uri.replace(b64e(bytes(identity.public_key)), other))
+    uri = PairLink(identity.id, bytes(identity.public_key), b"\x01" * 16, "My ThinkPad laptop",
+                   ("192.168.100.215", "10.0.0.5"), 47390, identity.relay_topic).to_uri()
+    assert segno.make(uri, error="l").version <= 9
 
 
 def test_word_list():

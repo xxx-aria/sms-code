@@ -119,6 +119,7 @@ class Service:
             "mdns": bool(self.advertiser and self.advertiser.active),
             "mdns_error": self.advertiser.error if self.advertiser else None,
             "id": self.identity.id if self.identity else None,
+            "last_remote_ok": self.receiver.last_remote_ok if self.receiver else None,
         }
 
     async def handle(self, req: dict[str, Any]) -> dict[str, Any]:

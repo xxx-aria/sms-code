@@ -28,6 +28,12 @@ MAX_FAILURES = 30  # refused requests per address and window before 429
 Deliver = Callable[[CodeMessage], Awaitable[str]]
 
 
+def _is_local(peer: str) -> bool:
+    from otp_bridge.netinfo import lan_addresses
+
+    return peer in ("127.0.0.1", "::1", "?") or peer.startswith("127.") or peer in lan_addresses()
+
+
 class Receiver:
     def __init__(self, identity: Identity, store: DeviceStore, pairing: PairingManager,
                  deliver: Deliver, name: Callable[[], str]) -> None:
@@ -40,6 +46,9 @@ class Receiver:
         self._runner: web.AppRunner | None = None
         self.port: int | None = None
         self.error: str | None = None
+        # When a request from another device (not this laptop) last succeeded: proves the
+        # firewall lets the phone in.
+        self.last_remote_ok: float | None = None
 
     # ── Lifecycle ─────────────────────────────────────────────────────
 
@@ -87,7 +96,10 @@ class Receiver:
         if self._blocked(peer):
             return web.json_response({"error": "rate-limited"}, status=429)
         try:
-            return await handler(request)
+            response = await handler(request)
+            if request.method == "POST" and not _is_local(peer):
+                self.last_remote_ok = time.time()
+            return response
         except ProtocolError as exc:
             if exc.status in (400, 403):
                 self._failures[peer].append(time.monotonic())

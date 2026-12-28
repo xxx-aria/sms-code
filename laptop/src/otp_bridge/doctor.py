@@ -73,7 +73,86 @@ def _service_checks() -> list[Check]:
         if not shutil.which("wl-copy"):
             detail += " Clipboard modes will not work."
         checks.append(Check(WARN, "Popup and clipboard", detail, "See the GNOME extension check above."))
+    checks.extend(_network_checks(reply.get("network") or {}))
     return checks
+
+
+def _network_checks(net: dict) -> list[Check]:
+    checks: list[Check] = []
+    port = net.get("port")
+    if not net.get("listening"):
+        checks.append(Check(BAD, "Wi-Fi receiver", net.get("error") or "Not listening.",
+                            "Try another port: otp set port 47391 && otp restart"))
+        return checks
+    addresses = ", ".join(net.get("addresses") or []) or "no network"
+    checks.append(Check(OK, "Wi-Fi receiver", f"Listening on port {port} ({addresses})."))
+
+    if net.get("mdns"):
+        checks.append(Check(OK, "Discovery", "The phone can find this laptop automatically (mDNS)."))
+    else:
+        checks.append(Check(WARN, "Discovery", net.get("mdns_error") or "Not announced (no network?).",
+                            "The phone falls back to the last known address."))
+
+    firewall = _firewall_check(port, net.get("last_remote_ok"))
+    if firewall:
+        checks.append(firewall)
+    return checks
+
+
+def _firewall_check(port: int, last_remote_ok: float | None) -> Check | None:
+    r = subprocess.run(["systemctl", "is-active", "ufw"], capture_output=True, text=True)
+    if r.stdout.strip() != "active":
+        return None
+    if last_remote_ok:
+        from otp_bridge.pair_ui import ago
+
+        return Check(OK, "Firewall", f"On, and a phone got through {ago(last_remote_ok)}.")
+    from otp_bridge.netinfo import lan_networks
+
+    network = (lan_networks() or ["192.168.0.0/24"])[0]
+    return Check(WARN, "Firewall", "ufw is on and may block the phone (nothing has come through yet).",
+                 f"sudo ufw allow from {network} to any port {port} proto tcp comment 'OTP Bridge'")
+
+
+def _keys_check() -> Check:
+    import stat
+
+    from otp_bridge.identity import Identity, StoreError, identity_file
+
+    path = identity_file()
+    if not path.exists():
+        return Check(INFO, "Keys", "Not created yet: the service creates them when it starts.")
+    try:
+        identity = Identity.load_or_create()
+    except StoreError as exc:
+        return Check(BAD, "Keys", str(exc), f"Move it away ({path}), run otp restart, then pair again.")
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        return Check(BAD, "Keys", "The key file can be read by other users.", f"chmod 600 {path}")
+    return Check(OK, "Keys", f"This laptop's key is private (id {identity.id[:8]}).")
+
+
+def _phones_check() -> Check:
+    from otp_bridge.identity import DeviceStore, StoreError
+    from otp_bridge.pair_ui import ago
+
+    try:
+        devices = DeviceStore().list()
+    except StoreError as exc:
+        return Check(BAD, "Phones", str(exc), "Delete that file and pair your phone again.")
+    if not devices:
+        return Check(INFO, "Phones", "No phone paired yet.", "otp pair")
+    names = ", ".join(f"{d.name} (last code {ago(d.last_seen)})" for d in devices)
+    return Check(OK, "Phones", names)
+
+
+def _clock_check() -> Check | None:
+    if not shutil.which("timedatectl"):
+        return None
+    r = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True, text=True)
+    if r.stdout.strip() == "yes":
+        return Check(OK, "Clock", "Synchronised (codes older than 2 minutes are refused, so this matters).")
+    return Check(WARN, "Clock", "Not synchronised: codes may be refused as too old.",
+                 "Settings → System → Date & Time → Automatic Date & Time")
 
 
 def _extension_check() -> Check:
@@ -134,6 +213,11 @@ def run_checks() -> list[Check]:
                             "Open a new terminal, or add ~/.local/bin to PATH."))
     checks.append(_extension_check())
     checks.extend(_service_checks())
+    checks.append(_keys_check())
+    checks.append(_phones_check())
+    clock = _clock_check()
+    if clock:
+        checks.append(clock)
     checks.append(_settings_check())
     pause = _pause_check()
     if pause:

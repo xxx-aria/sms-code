@@ -207,6 +207,35 @@ def _doctor() -> None:
     _ask(questionary.press_any_key_to_continue(style=Q_STYLE))
 
 
+def _pair() -> None:
+    from otp_bridge.pair_ui import pair
+
+    console.clear()
+    pair()
+    _ask(questionary.press_any_key_to_continue(style=Q_STYLE))
+
+
+def _phones_menu() -> actions.Outcome | None:
+    from otp_bridge.identity import DeviceStore
+    from otp_bridge.pair_ui import ago, devices_table, load_devices
+
+    devices = load_devices()
+    if not devices:
+        return actions.Outcome(True, "No phone is paired yet. Choose “Pair a phone”.", warn=True)
+    console.print(devices_table(devices))
+    console.print()
+    choices = [Choice(_title(f"Remove {d.name}", ago(d.last_seen)), d.id) for d in devices]
+    choice = _select("Phones", choices + [Choice("Back", "back")])
+    if choice in (None, "back"):
+        return None
+    device = next(d for d in devices if d.id == choice)
+    if not _ask(questionary.confirm(f"Remove {device.name}? Its codes will be refused.", default=False,
+                                    style=Q_STYLE)):
+        return None
+    DeviceStore().remove(device.id)
+    return actions.Outcome(True, f"{device.name} was removed.", "Pair it again any time with “Pair a phone”.")
+
+
 # ── Main loop ─────────────────────────────────────────────────────────
 
 
@@ -227,6 +256,8 @@ def run() -> None:
             Choice(_title("Popup look", f"{snap.settings.style} · {snap.settings.position}"), "look"),
             Choice(_title("Send a test code"), "test"),
             Choice(_title("Resume" if paused else "Pause"), "pause"),
+            Choice(_title("Pair a phone"), "pair"),
+            Choice(_title("Phones", "paired devices"), "phones"),
             Choice(_title("Settings"), "settings"),
             Choice(_title("Service"), "service"),
             Choice(_title("Doctor", "check everything"), "doctor"),
@@ -251,3 +282,7 @@ def run() -> None:
             last = _service_menu()
         elif choice == "doctor":
             _doctor()
+        elif choice == "pair":
+            _pair()
+        elif choice == "phones":
+            last = _phones_menu()

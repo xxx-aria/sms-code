@@ -40,6 +40,28 @@ def collect() -> Snapshot:
     return Snapshot(load_settings(), load_pause(), daemon, installed, autostart)
 
 
+def phone_text() -> Text:
+    from otp_bridge.identity import DeviceStore, StoreError
+    from otp_bridge.pair_ui import ago
+
+    try:
+        devices = DeviceStore().list()
+    except StoreError:
+        return Text("paired phones file is damaged · otp doctor", style="bad")
+    if not devices:
+        return Text("not paired yet · otp pair", style="muted")
+    if len(devices) == 1:
+        d = devices[0]
+        text = Text(d.name)
+        text.append(f"  · last code {ago(d.last_seen)}" if d.last_seen else "  · no codes yet", style="muted")
+        return text
+    latest = max(devices, key=lambda d: d.last_seen or 0)
+    text = Text(f"{len(devices)} phones")
+    if latest.last_seen:
+        text.append(f"  · last code {ago(latest.last_seen)} from {latest.name}", style="muted")
+    return text
+
+
 def state_text(snap: Snapshot) -> Text:
     if snap.daemon is None:
         if not snap.service_installed:
@@ -72,7 +94,7 @@ def render(snap: Snapshot) -> Panel:
         backend = snap.daemon.get("backend", "?")
         style = "" if backend == "GNOME extension" else "warn"
         grid.add_row("Desktop", Text(backend, style=style))
-    grid.add_row("Phone", Text("not paired yet", style="muted"))
+    grid.add_row("Phone", phone_text())
 
     return Panel(grid, title=f"[accent]{APP_NAME}[/]", title_align="left",
                  border_style="cyan", box=box.ROUNDED, padding=(0, 1), expand=False)

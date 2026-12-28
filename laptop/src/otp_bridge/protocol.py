@@ -128,7 +128,6 @@ class PairLink:
     def to_uri(self) -> str:
         query = urllib.parse.urlencode({
             "v": VERSION,
-            "id": self.laptop_id,
             "k": b64e(self.laptop_key),
             "s": b64e(self.secret),
             "n": self.name,
@@ -147,9 +146,7 @@ class PairLink:
         if q.get("v") != str(VERSION):
             raise ValueError("unsupported pairing link version")
         key = b64d(q.get("k"), KEY_SIZE)
-        laptop_id = q.get("id", "")
-        if not _ID_RE.match(laptop_id) or device_id(key) != laptop_id:
-            raise ValueError("pairing link is damaged (id does not match key)")
+        laptop_id = device_id(key)  # derived, not sent: keeps the QR code small
         topic = q.get("t", "")
         if not _TOPIC_RE.match(topic):
             raise ValueError("pairing link has an invalid relay topic")

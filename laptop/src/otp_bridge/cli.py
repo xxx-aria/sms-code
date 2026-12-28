@@ -121,6 +121,40 @@ def test(
     _exit(actions.send_test(code, source))
 
 
+# ── Phones ────────────────────────────────────────────────────────────
+
+PHONES = "Phones"
+
+
+@app.command(rich_help_panel=PHONES)
+def pair(
+    uri: bool = typer.Option(False, "--uri", help="Also print the pairing link (for testing with the fake phone)."),
+) -> None:
+    """Pair a phone: shows a QR code and a backup code (valid 5 minutes)."""
+    from otp_bridge.pair_ui import pair as run_pair
+
+    raise typer.Exit(run_pair(show_uri=uri))
+
+
+@app.command(rich_help_panel=PHONES)
+def devices() -> None:
+    """List paired phones and when each last sent a code."""
+    from otp_bridge.pair_ui import show_devices
+
+    raise typer.Exit(show_devices())
+
+
+@app.command(rich_help_panel=PHONES)
+def unpair(
+    phone: Optional[str] = typer.Argument(None, help="Name or id of the phone. Asks if omitted."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
+) -> None:
+    """Remove a paired phone: its codes are refused from then on."""
+    from otp_bridge.pair_ui import unpair as run_unpair
+
+    raise typer.Exit(run_unpair(phone, yes, _interactive()))
+
+
 # ── Popup look ────────────────────────────────────────────────────────
 
 
@@ -332,6 +366,135 @@ def version() -> None:
     ext = gnome_setup.installed_version()
     if ext:
         console.print(f"[muted]GNOME extension {ext}[/]")
+
+
+# ── Developer tools (hidden) ──────────────────────────────────────────
+
+dev_app = typer.Typer(help="Developer tools for testing.", no_args_is_help=True)
+fake_app = typer.Typer(
+    help="A pretend phone on this laptop that speaks the real protocol (for testing without the app).",
+    no_args_is_help=True,
+)
+dev_app.add_typer(fake_app, name="fake-phone")
+app.add_typer(dev_app, name="dev", hidden=True)
+
+
+def _fake_phone():
+    from otp_bridge.devphone import FakePhone
+
+    return FakePhone.load()
+
+
+@fake_app.command("pair")
+def fake_pair(
+    link: Optional[str] = typer.Argument(None, help="The pairing link from: otp pair --uri"),
+    code: Optional[str] = typer.Option(None, "--code", "-c", help="Pair with the backup code instead."),
+    host: Optional[str] = typer.Option(None, "--host", help="Laptop address (default: found automatically)."),
+    port: int = typer.Option(0, "--port", help="Laptop port (default: from settings or discovery)."),
+    name: str = typer.Option("Fake phone", "--name", help="Name this phone reports."),
+) -> None:
+    """Pair the fake phone using the link (QR content) or the backup code."""
+    from otp_bridge.devphone import PhoneError
+    from otp_bridge.discovery import browse
+
+    phone = _fake_phone()
+    phone.name = name
+    try:
+        if link:
+            laptop = phone.pair_qr(link, host)
+        elif code:
+            if host is None:
+                with console.status("Looking for a laptop in pairing mode…"):
+                    found = [f for f in browse() if f.pairing]
+                if not found:
+                    fail("No laptop in pairing mode found on this network.", "Run otp pair there, or pass --host.")
+                    raise typer.Exit(1)
+                host, port = found[0].addresses[0], port or found[0].port
+            port = port or load_settings().port
+
+            def confirm(words: list[str]) -> bool:
+                import questionary
+
+                console.print("The laptop should show these words:  [bold black on cyan] "
+                              + " [/]  [bold black on cyan] ".join(words) + " [/]")
+                return bool(questionary.confirm("Do they match?", default=False, qmark="›").unsafe_ask())
+
+            laptop = phone.pair_code(code, host, port, confirm)
+        else:
+            fail("Give the pairing link or --code.", "On the laptop run: otp pair --uri")
+            raise typer.Exit(2)
+    except PhoneError as exc:
+        fail(f"Pairing failed: {exc}")
+        raise typer.Exit(1)
+    except ValueError as exc:
+        fail(f"This is not a valid pairing link: {exc}.", "Copy the whole link (put it in quotes).")
+        raise typer.Exit(1)
+    ok(f"Fake phone paired with [bold]{laptop.name}[/] (id {laptop.id[:8]}).")
+
+
+@fake_app.command("send")
+def fake_send(
+    code: Optional[str] = typer.Argument(None, help="4–8 digits; random if omitted."),
+    source: str = typer.Option("SMS", "--source", "-s", help="Source name, e.g. SMS or Viber."),
+    age: int = typer.Option(0, "--age", help="Pretend the code arrived this many seconds ago."),
+) -> None:
+    """Send an encrypted code to every laptop this fake phone is paired with."""
+    from otp_bridge.devphone import PhoneError, random_code
+    from otp_bridge.discovery import browse
+
+    phone = _fake_phone()
+    code = code or random_code()
+    discovered = {f.id: list(f.addresses) for f in browse(1.5)}
+    try:
+        outcomes = phone.send(code, source, age, discovered)
+    except PhoneError as exc:
+        fail(str(exc), "Pair it first: otp dev fake-phone pair --help")
+        raise typer.Exit(1)
+    console.print(f"Sent code [code]{code}[/] from “{source}”:")
+    for o in outcomes:
+        (ok if o.ok else warn)(f"{o.laptop}: {o.detail}")
+    if not any(o.ok for o in outcomes):
+        raise typer.Exit(1)
+
+
+@fake_app.command("replay")
+def fake_replay() -> None:
+    """Send a code, then send the very same encrypted message again (it must be refused)."""
+    from otp_bridge.devphone import random_code
+
+    phone = _fake_phone()
+    if not phone.laptops:
+        fail("This fake phone is not paired with any laptop yet.")
+        raise typer.Exit(1)
+    laptop = phone.laptops[-1]
+    envelope = phone.envelope_for(laptop, random_code(), "Replay test")
+    first, second = phone.deliver(laptop, envelope), phone.deliver(laptop, envelope)
+    console.print(f"First copy:  {first.detail}")
+    console.print(f"Same copy again:  {second.detail}")
+    if first.ok and not second.ok:
+        ok("Replay protection works.")
+    else:
+        fail("Unexpected result.")
+        raise typer.Exit(1)
+
+
+@fake_app.command("laptops")
+def fake_laptops() -> None:
+    """Show the laptops this fake phone is paired with."""
+    phone = _fake_phone()
+    if not phone.laptops:
+        console.print("Not paired with any laptop.")
+    for l in phone.laptops:
+        console.print(f"[bold]{l.name}[/]  id {l.id[:8]}  {', '.join(l.hosts)}:{l.port}")
+
+
+@fake_app.command("forget")
+def fake_forget() -> None:
+    """Delete the fake phone's key and pairings."""
+    from otp_bridge.devphone import FakePhone
+
+    FakePhone.forget()
+    ok("Fake phone forgotten. (Remove it on the laptop with: otp unpair)")
 
 
 # ── Internal ──────────────────────────────────────────────────────────
