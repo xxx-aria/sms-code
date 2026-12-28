@@ -94,6 +94,24 @@ class CodeDetectorTest {
         "Your verification code is ready. Call us: 0800 500 335" to null,
     ))
 
+    @Test fun `codes with letters and digits`() = check(listOf(
+        "Your Steam Guard code: F3K9P" to "F3K9P",
+        "Код підтвердження: X7K9P2" to "X7K9P2",
+        "Код підтвердження транзакції: X7K9P2" to "X7K9P2",
+        "Your verification code is a8f3k2" to "a8f3k2",
+        "Order 55120 — your code is X7K9P2" to "X7K9P2",
+        "Ваш код: AB12CD. Нікому не повідомляйте." to "AB12CD",
+        "G-482913 is your Google verification code." to "482913",
+        "Your code expires at 10am" to null,
+        "Code valid for 15min" to null,
+        "Your code: SMS" to null,
+        "Open example.com/a8f3k2 to see your code" to null,
+        "Use code SAVE2026 at checkout for 20% off" to null,
+        "Знижка 15% за промокодом SALE15" to null,
+        "Код: 4829. ID: A1B2C3" to "4829",
+        "Your login code for S26 is ready" to null,
+    ))
+
     @Test fun `finds a code in a text even when its digits are grouped`() {
         assertEquals(true, CodeDetector.textContains("Ваш код: 482 913", "482913"))
         assertEquals(true, CodeDetector.textContains("Code 482-913", "482913"))

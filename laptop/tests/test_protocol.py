@@ -102,6 +102,11 @@ def test_old_and_future_codes_are_rejected(setup):
     assert open_code(identity, store, send(identity, phone, seq=1, ts=now - 90_000), now=now).seq == 1
 
 
+def test_code_with_letters_is_accepted(setup):
+    identity, store, phone = setup
+    assert open_code(identity, store, send(identity, phone, code="X7K9P2")).code == "X7K9P2"
+
+
 def test_invalid_code_inside_is_rejected(setup):
     identity, store, phone = setup
     with pytest.raises(ProtocolError) as e:

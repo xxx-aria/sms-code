@@ -1,7 +1,8 @@
 package io.github.xxxaria.otpbridge.core
 
 /**
- * Finds a one-time code (4–8 digits) in a message, in Ukrainian, English or Russian.
+ * Finds a one-time code in a message, in Ukrainian, English or Russian: 4–8 digits, or
+ * 4–8 Latin letters and digits with at least one digit (e.g. X7K9P2).
  *
  * Strict on purpose: a code is only taken when a keyword such as "код", "code",
  * "пароль" or "підтвердження" is close by. Amounts, dates, times, phone numbers,
@@ -41,6 +42,16 @@ object CodeDetector {
     private val NUMBER_LABEL_BEFORE = Regex("(№|#|no\\.|n°|nr\\.?|id:?)\\s?$", RegexOption.IGNORE_CASE)
     private val CARD_BEFORE = Regex("(картк|карт[аиуы]|карта|card|рахун|счет|счёт|account|ending|закінч|оканч)[^0-9]{0,12}$",
         RegexOption.IGNORE_CASE)
+    private val ORDER_BEFORE = Regex("(order|замовлення|заказ|invoice|ticket|квиток|билет)[^0-9a-zA-Z]{0,4}$",
+        RegexOption.IGNORE_CASE)
+
+    // Codes with letters: a separate token of Latin letters and digits.
+    private val ALNUM = Regex("(?<![\\p{L}\\p{N}])[A-Za-z0-9]{4,8}(?![\\p{L}\\p{N}])")
+    private val PROMO = Regex("(promo|промо|знижк|скидк|discount|coupon|купон|checkout|%\\s?off|\\bsale\\b|\\bакці)",
+        RegexOption.IGNORE_CASE)
+    private val UNIT_LIKE = Regex("^[0-9]+[a-z]{1,4}$") // 15min, 10am, 5gb, 2nd
+    private val URL_CHARS_BEFORE = setOf('/', '@', '=', '?', '&', '.', '_', '\\')
+
     private val PHONE_LABEL_BEFORE = Regex("(тел|tel|phone|довідк|справк|hotline|call|дзвон|звон)[^0-9]{0,12}$",
         RegexOption.IGNORE_CASE)
     private val MASK_CHARS = setOf('*', '•', '·', '…', 'x', 'X', '×', '#', '№')
@@ -56,10 +67,11 @@ object CodeDetector {
         val keywords = KEYWORDS.findAll(normalized).map { it.range }.toList()
         if (keywords.isEmpty()) return null
 
-        return candidates(normalized, keywords)
+        // Closest to a keyword wins; on a tie, a digits-only code beats one with letters.
+        return (candidates(normalized, keywords) + alnumCandidates(normalized))
             .map { c -> c to keywords.minOf { k -> distance(c, k) } }
             .filter { (_, d) -> d <= MAX_DISTANCE }
-            .minByOrNull { (c, d) -> d * 10_000 + c.start }
+            .minWithOrNull(compareBy({ it.second }, { it.first.code.any(Char::isLetter) }, { it.first.start }))
             ?.first?.code
     }
 
@@ -89,6 +101,7 @@ object CodeDetector {
             if (CURRENCY_AFTER.containsMatchIn(text.substring(end, minOf(text.length, end + 6)))) continue
             if (CURRENCY_BEFORE.containsMatchIn(text.substring(maxOf(0, start - 5), start))) continue
             if (NUMBER_LABEL_BEFORE.containsMatchIn(text.substring(maxOf(0, start - 5), start))) continue
+            if (ORDER_BEFORE.containsMatchIn(text.substring(maxOf(0, start - 16), start))) continue
 
             if (groups.size == 2 && (lengths == listOf(3, 3) || lengths == listOf(4, 4))) {
                 out += Candidate(groups.joinToString(""), start, end)
@@ -116,6 +129,33 @@ object CodeDetector {
                 if (g.length == 4 && CARD_BEFORE.containsMatchIn(text.substring(maxOf(0, gStart - 30), gStart))) continue
                 out += Candidate(g, gStart, gEnd)
             }
+        }
+        return out
+    }
+
+    /**
+     * Codes with letters ("X7K9P2", "F3K9P", "a8f3k2"). Must contain a digit and a letter and
+     * look like a code, not a word with a number: units ("15min", "10am"), parts of links,
+     * labelled numbers and anything in a promo message are skipped.
+     */
+    private fun alnumCandidates(text: String): List<Candidate> {
+        if (PROMO.containsMatchIn(text)) return emptyList()
+        val out = mutableListOf<Candidate>()
+        for (m in ALNUM.findAll(text)) {
+            val t = m.value
+            val start = m.range.first
+            val end = m.range.last + 1
+            if (t.none(Char::isDigit) || t.none(Char::isLetter) || UNIT_LIKE.matches(t)) continue
+            val transitions = t.zipWithNext().count { (a, b) -> a.isDigit() != b.isDigit() }
+            val codeLike = if (t.any(Char::isUpperCase)) t.length >= 5 || transitions >= 2 else transitions >= 2
+            if (!codeLike) continue
+            if (start > 0 && text[start - 1] in URL_CHARS_BEFORE) continue
+            if (end < text.length && (text[end] == '/' || text[end] == '@' ||
+                    text[end] == '.' && end + 1 < text.length && text[end + 1].isLetterOrDigit())) continue
+            if (!separatedBefore(text, start) || !separatedAfter(text, end)) continue
+            if (NUMBER_LABEL_BEFORE.containsMatchIn(text.substring(maxOf(0, start - 5), start))) continue
+            if (ORDER_BEFORE.containsMatchIn(text.substring(maxOf(0, start - 16), start))) continue
+            out += Candidate(t, start, end)
         }
         return out
     }

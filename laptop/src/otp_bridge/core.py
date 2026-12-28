@@ -21,7 +21,8 @@ from otp_bridge.settings import PauseState, Settings, load_pause, load_settings
 
 log = logging.getLogger(__name__)
 
-CODE_RE = re.compile(r"^[0-9]{4,8}$")
+# 4–8 digits, or 4–8 ASCII letters and digits with at least one digit (e.g. X7K9P2).
+CODE_RE = re.compile(r"^(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{4,8}$")
 MAX_SOURCE_LEN = 40
 # A popup can be kept open by hovering; forget its code after this long regardless.
 POPUP_MEMORY_LIMIT = 600
@@ -48,7 +49,7 @@ def clean_source(source: str) -> str:
 def validate_code(code: str) -> str:
     code = code.strip().replace(" ", "").replace("-", "")
     if not CODE_RE.fullmatch(code):
-        raise InvalidCode("A code must be 4–8 digits.")
+        raise InvalidCode("A code must be 4–8 digits, or 4–8 Latin letters and digits.")
     return code
 
 

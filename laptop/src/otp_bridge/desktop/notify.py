@@ -25,6 +25,8 @@ _NOTIFY = dict(destination="org.freedesktop.Notifications", path="/org/freedeskt
 
 
 def format_code(code: str) -> str:
+    if not code.isdigit():
+        return code
     if len(code) == 6:
         return f"{code[:3]} {code[3:]}"
     if len(code) == 8:

@@ -19,7 +19,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'io.github.xxx_aria.OtpBridge';
 const OBJECT_PATH = '/io/github/xxx_aria/OtpBridge';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const IFACE_XML = `
 <node>
@@ -46,7 +46,8 @@ const IFACE_XML = `
   </interface>
 </node>`;
 
-const CODE_RE = /^\d{4,8}$/;
+// 4–8 digits, or 4–8 Latin letters and digits with at least one digit.
+const CODE_RE = /^(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{4,8}$/;
 const LOCKED_MAX_AGE_US = 120 * GLib.USEC_PER_SEC;
 const MARGIN = 16;
 const TICK_MS = 50;
@@ -75,6 +76,8 @@ function oneOf(value, allowed, fallback) {
 }
 
 function formatCode(code) {
+    if (!/^\d+$/.test(code))
+        return code;
     if (code.length === 6)
         return `${code.slice(0, 3)} ${code.slice(3)}`;
     if (code.length === 8)
@@ -156,6 +159,9 @@ class CodePopup {
         });
 
         this._codeLabel = new St.Label({text: formatCode(this._code), style_class: 'otpb-code'});
+        // Codes with letters in a monospace font, so 0/O and 1/l/I are easy to tell apart.
+        if (!/^\d+$/.test(this._code))
+            this._codeLabel.add_style_class_name('otpb-alnum');
         this._codeLabel.set_style(`font-size: ${(m.codePt * this._factor).toFixed(1)}pt;`);
         // A code must never be shown cut off with "…".
         this._codeLabel.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;

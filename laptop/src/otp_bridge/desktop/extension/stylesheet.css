@@ -50,6 +50,11 @@
 
 /* Clicking the digits copies them; hovering tints them. No negative margins:
  * St does not support them. */
+.otpb-alnum {
+  font-family: monospace;
+  font-weight: 700;
+}
+
 .otpb-code-button {
   padding: 0;
   transition-duration: 120ms;
