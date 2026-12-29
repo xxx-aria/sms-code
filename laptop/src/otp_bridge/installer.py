@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import time
 
-from otp_bridge import completion, ipc, paths
+from otp_bridge import completion, ipc, paths, platform
 from otp_bridge.settings import save_settings, load_settings
 from otp_bridge.ui import console, fail, hint, ok, warn
 
@@ -32,14 +32,16 @@ def setup() -> int:
     else:
         ok("Settings kept")
 
-    if g.is_gnome():
+    if platform.current() == platform.MACOS:
+        _setup_macos_helper()
+    elif g.is_gnome():
         changed = g.install_files()
         g.enable()
         ok("GNOME extension " + ("installed" if changed else "up to date"))
     else:
         warn("Not a GNOME desktop: popups will use standard notifications")
 
-    if completion.install():
+    if platform.current() == platform.LINUX and completion.install():
         ok("Tab completion installed  [muted](new terminals)[/]")
 
     m = manager()
@@ -52,7 +54,7 @@ def setup() -> int:
         fail("The background service did not start.", error or "See: otp logs")
         return 1
 
-    if g.is_gnome():
+    if platform.current() == platform.LINUX and g.is_gnome():
         state = g.state()
         if state is g.ExtState.RUNNING:
             ok("Popup ready")
@@ -62,6 +64,25 @@ def setup() -> int:
             hint("GNOME loads extensions at login. Until then codes appear as plain notifications.")
     console.print("\nTry it:  [cmd]otp test[/]      Menu:  [cmd]otp[/]\n")
     return 0
+
+
+def _setup_macos_helper() -> None:
+    from otp_bridge.desktop import macos_setup as mac
+
+    if mac.helper_ready():
+        ok("Popup helper up to date")
+        return
+    if mac.swiftc() is None:
+        warn("Popup helper not built: install the Xcode Command Line Tools, then run ./install.sh again.")
+        hint("xcode-select --install   (until then codes go to the clipboard, without a popup)")
+        return
+    try:
+        with console.status("Building the popup helper (once)…"):
+            mac.build()
+        ok("Popup helper built")
+    except RuntimeError as exc:
+        fail("The popup helper could not be built.", str(exc).splitlines()[0])
+        hint("Codes still go to the clipboard. See docs/macos.md.")
 
 
 def uninstall(assume_yes: bool = False, purge: bool = False) -> int:
@@ -80,7 +101,11 @@ def uninstall(assume_yes: bool = False, purge: bool = False) -> int:
     except NotImplementedError:
         pass
 
-    if g.install_dir().exists():
+    if platform.current() == platform.MACOS:
+        from otp_bridge.desktop import macos_setup
+
+        macos_setup.remove()
+    elif g.install_dir().exists():
         g.disable()
         g.remove_files()
         ok("GNOME extension removed  [muted](fully unloaded after next login)[/]")

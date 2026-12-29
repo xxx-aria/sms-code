@@ -6,8 +6,10 @@ import ipaddress
 
 import ifaddr
 
-# Virtual bridges of containers and VMs: never reachable from the phone.
-_SKIP = ("lo", "docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "lxc", "lxd", "podman", "cni")
+# Virtual interfaces never reachable from the phone: container/VM bridges (Linux) and
+# macOS tunnels, AirDrop/AWDL, Internet Sharing bridges and the like.
+_SKIP = ("lo", "docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "lxc", "lxd", "podman", "cni",
+         "utun", "awdl", "llw", "anpi", "bridge", "gif", "stf", "ap1")
 
 
 def _interfaces() -> list[ipaddress.IPv4Interface]:

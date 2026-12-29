@@ -29,13 +29,21 @@ class PhoneError(RuntimeError):
 # ── Locations ─────────────────────────────────────────────────────────
 
 
+def sdk_dirs() -> list[Path]:
+    """Where the Android SDK usually lives: ANDROID_HOME, then the Linux and macOS defaults."""
+    dirs = [Path(os.environ["ANDROID_HOME"])] if os.environ.get("ANDROID_HOME") else []
+    return dirs + [Path.home() / "Android" / "Sdk", Path.home() / "Library" / "Android" / "sdk"]
+
+
 def adb_path() -> str | None:
     found = shutil.which("adb")
     if found:
         return found
-    sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Android" / "Sdk"))
-    candidate = sdk / "platform-tools" / "adb"
-    return str(candidate) if candidate.exists() else None
+    for sdk in sdk_dirs():
+        candidate = sdk / "platform-tools" / "adb"
+        if candidate.exists():
+            return str(candidate)
+    return None
 
 
 def source_file() -> Path:

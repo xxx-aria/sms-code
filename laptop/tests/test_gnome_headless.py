@@ -37,10 +37,10 @@ def results(tmp_path_factory) -> dict:
 
 
 def test_extension_loads(results):
-    from otp_bridge import __version__
+    from otp_bridge.desktop.gnome_ids import EXTENSION_VERSION
 
     assert results["extension_loaded"] and results["helper_loaded"]
-    assert results["version"] == __version__
+    assert results["version"] == EXTENSION_VERSION
 
 
 def test_clipboard_set_and_clear_only_our_code(results):

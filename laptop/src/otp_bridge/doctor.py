@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
-from otp_bridge import __version__, ipc
+from otp_bridge import __version__, ipc, platform
 from otp_bridge.settings import human_duration, load_pause, load_settings
 from otp_bridge.ui import console
 
@@ -25,6 +25,9 @@ class Check:
 
 
 def _session_check() -> Check:
+    if platform.current() == platform.MACOS:
+        r = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True)
+        return Check(INFO, "System", f"macOS {r.stdout.strip() or '?'}")
     session = os.environ.get("XDG_SESSION_TYPE", "unknown")
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "unknown")
     version = ""
@@ -66,6 +69,8 @@ def _service_checks() -> list[Check]:
     backend = reply.get("backend", "")
     if backend == "GNOME extension":
         checks.append(Check(OK, "Popup and clipboard", "Handled by the GNOME extension."))
+    elif backend == "macOS popup helper":
+        checks.append(Check(OK, "Popup and clipboard", "Handled by the popup helper."))
     elif backend.startswith("unavailable"):
         checks.append(Check(BAD, "Popup and clipboard", backend, "Is a graphical session running?"))
     else:
@@ -111,6 +116,17 @@ def _relay_check(relay: dict) -> Check:
 
 
 def _firewall_check(port: int, last_remote_ok: float | None) -> Check | None:
+    if platform.current() == platform.MACOS:
+        tool = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+        r = subprocess.run([tool, "--getglobalstate"], capture_output=True, text=True) if os.path.exists(tool) else None
+        if r is None or "enabled" not in r.stdout.lower():
+            return None
+        if last_remote_ok:
+            from otp_bridge.pair_ui import ago
+
+            return Check(OK, "Firewall", f"On, and a phone got through {ago(last_remote_ok)}.")
+        return Check(WARN, "Firewall", "The macOS firewall is on: it may ask to allow incoming connections.",
+                     "Click Allow when macOS asks about Python / otp.")
     r = subprocess.run(["systemctl", "is-active", "ufw"], capture_output=True, text=True)
     if r.stdout.strip() != "active":
         return None
@@ -157,7 +173,7 @@ def _phones_check() -> Check:
 
 
 def _clock_check() -> Check | None:
-    if not shutil.which("timedatectl"):
+    if platform.current() != platform.LINUX or not shutil.which("timedatectl"):
         return None
     r = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True, text=True)
     if r.stdout.strip() == "yes":
@@ -166,7 +182,22 @@ def _clock_check() -> Check | None:
                  "Settings → System → Date & Time → Automatic Date & Time")
 
 
+def _macos_helper_check() -> Check:
+    from otp_bridge.desktop import macos_setup as mac
+
+    if mac.helper_ready():
+        return Check(OK, "Popup helper", "Built and up to date.")
+    if mac.helper_path().exists():
+        return Check(WARN, "Popup helper", "Built from an older version.", "Run ./install.sh from the project folder.")
+    if mac.swiftc() is None:
+        return Check(WARN, "Popup helper", "Not built: codes go to the clipboard, without a popup.",
+                     "xcode-select --install, then ./install.sh")
+    return Check(WARN, "Popup helper", "Not built yet.", "Run ./install.sh from the project folder.")
+
+
 def _extension_check() -> Check:
+    if platform.current() == platform.MACOS:
+        return _macos_helper_check()
     from otp_bridge.desktop import gnome_setup as g
 
     state = g.state()

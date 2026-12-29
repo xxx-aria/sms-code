@@ -12,7 +12,7 @@ from enum import Enum
 from importlib import resources
 from pathlib import Path
 
-from otp_bridge.desktop.gnome import BUS_NAME, EXTENSION_UUID
+from otp_bridge.desktop.gnome_ids import BUS_NAME, EXTENSION_UUID
 
 EXTENSION_FILES = ("metadata.json", "extension.js", "stylesheet.css")
 

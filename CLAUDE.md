@@ -29,8 +29,8 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 | в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | done |
 | г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | done |
 | ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | done |
-| д | macOS preparation: platform layer for clipboard/popup/autostart | next |
-| — | Final README: install, pairing, modes, pause, removal | |
+| д | macOS preparation: platform layer for clipboard/popup/autostart | done (prepared; not yet run on a Mac — docs/macos.md) |
+| — | Final README: install, pairing, modes, pause, removal | next |
 
 ## Key decisions (and why)
 
@@ -107,6 +107,27 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   The laptop's `ufw` firewall is **on**: the phone needs
   `sudo ufw allow from 192.168.0.0/24 to any port 47390 proto tcp` (doctor prints it with
   the right subnet; the owner must run it, it needs sudo).
+
+## Platform layer and macOS (stage д)
+
+- `otp_bridge/platform.py` decides the OS (`current()` → "linux"/"macos"; tests monkeypatch
+  it). Three seams: popup+clipboard (`desktop/`), autostart+logs (`autostart/`), setup+doctor
+  branches (`installer.py`, `doctor.py`). Everything else is shared.
+- macOS: `desktop/macos.py` — `MacHelperBackend` talks JSON lines to the native helper
+  `desktop/macos_helper/OTPPopup.swift` (AppKit, accessory app, non-activating NSPanel,
+  buttons accept the first click so focus is never taken; clipboard with
+  `org.nspasteboard.ConcealedType` + `.currentHostOnly`; lock screen via
+  `CGSSessionScreenIsLocked`, shown after `com.apple.screenIsUnlocked` if < 2 min);
+  `MacPasteboardBackend` (pbcopy/pbpaste, no popup) when the helper is not built.
+  `desktop/macos_setup.py` builds it with `swiftc` into the data dir and rebuilds when the
+  source hash changes. `autostart/launchd.py`: LaunchAgent, KeepAlive on crash only, log
+  `~/Library/Logs/otp-bridge.log`.
+- **The Swift helper was written without a Mac: never compiled.** First run instructions and
+  a test checklist: `docs/macos.md`.
+- dbus-fast is Linux-only: GNOME names/version live in `desktop/gnome_ids.py` so setup,
+  doctor and the CLI load without D-Bus (a test blocks `dbus_fast` and imports them).
+- No bash/zsh completion on macOS yet. netinfo skips macOS virtual interfaces (utun, awdl…).
+  `phone.adb_path()` also looks in `~/Library/Android/sdk`.
 
 ## Android app (android/)
 
@@ -206,7 +227,13 @@ laptop/                            Python package (uv project), Python ≥ 3.12
     desktop/gnome.py               D-Bus client for the extension (dbus-fast)
     desktop/notify.py              fallback backend
     desktop/gnome_setup.py         install/enable/inspect the extension
+    desktop/gnome_ids.py           extension D-Bus names + EXTENSION_VERSION (no D-Bus import)
     desktop/extension/             THE GNOME EXTENSION (metadata.json, extension.js, stylesheet.css)
+    desktop/macos.py               macOS backends: OTPPopup helper / pbcopy fallback
+    desktop/macos_setup.py         build the Swift helper (swiftc)
+    desktop/macos_helper/          OTPPopup.swift (native macOS popup + clipboard helper)
+    platform.py                    which OS; overview of the platform layer
+    autostart/launchd.py           macOS LaunchAgent
   tests/                           pytest; tests/gnome/ = headless GNOME Shell harness
 ```
 
@@ -251,7 +278,7 @@ Hidden: `otp daemon` (systemd runs it), `otp setup` (install.sh runs it),
   `OTP_BRIDGE_GNOME_IT=1 uv run pytest tests/test_gnome_headless.py -s` (prints the screenshot
   folder), then `/usr/bin/python3 tests/gnome/contact_sheet.py <folder>` → `styles-sheet.png`.
 - A changed extension is loaded by GNOME only after **log out / log in** (Wayland).
-- The extension has its **own version** (`desktop/gnome.py: EXTENSION_VERSION`, plus
+- The extension has its **own version** (`desktop/gnome_ids.py: EXTENSION_VERSION`, plus
   `extension/metadata.json` and `VERSION` in `extension.js`; a test checks they match). Bump
   it only when the extension changes (that needs a log out/in); the `otp` version
   (`laptop/pyproject.toml` + `otp_bridge/__init__.py`) is independent.
