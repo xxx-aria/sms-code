@@ -162,3 +162,11 @@ async def test_nothing_secret_in_logs(env, caplog):
     for secret in ("482913", b64e(link.secret), b64e(bytes(identity.secret_key)), b64e(bytes(phone))):
         assert secret not in text
     assert "replay" in text
+
+
+def test_remote_contact_is_remembered_across_restarts():
+    from otp_bridge import receiver
+
+    assert receiver._read_remote_ok() is None
+    receiver._write_remote_ok(1_766_890_000)
+    assert receiver._read_remote_ok() == 1_766_890_000

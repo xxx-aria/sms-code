@@ -28,6 +28,28 @@ MAX_FAILURES = 30  # refused requests per address and window before 429
 Deliver = Callable[[CodeMessage], Awaitable[str]]
 
 
+def _remote_ok_file():
+    from otp_bridge import paths
+
+    return paths.state_dir() / "lan-ok"
+
+
+def _read_remote_ok() -> float | None:
+    try:
+        return float(_remote_ok_file().read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _write_remote_ok(ts: float) -> None:
+    from otp_bridge.fileio import atomic_write
+
+    try:
+        atomic_write(_remote_ok_file(), f"{ts:.0f}".encode(), mode=0o600)
+    except OSError:
+        pass
+
+
 def _is_local(peer: str) -> bool:
     from otp_bridge.netinfo import lan_addresses
 
@@ -47,8 +69,8 @@ class Receiver:
         self.port: int | None = None
         self.error: str | None = None
         # When a request from another device (not this laptop) last succeeded: proves the
-        # firewall lets the phone in.
-        self.last_remote_ok: float | None = None
+        # firewall lets the phone in. Kept across restarts (a timestamp only).
+        self.last_remote_ok: float | None = _read_remote_ok()
 
     # ── Lifecycle ─────────────────────────────────────────────────────
 
@@ -98,7 +120,10 @@ class Receiver:
         try:
             response = await handler(request)
             if request.method == "POST" and not _is_local(peer):
-                self.last_remote_ok = time.time()
+                now = time.time()
+                if self.last_remote_ok is None or now - self.last_remote_ok > 60:
+                    _write_remote_ok(now)
+                self.last_remote_ok = now
             return response
         except ProtocolError as exc:
             if exc.status in (400, 403):
