@@ -28,8 +28,8 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
 | б | Pairing (QR + backup code with SAS words), libsodium encryption, replay/age checks, `otp pair/devices/unpair`, `otp dev fake-phone` | done |
 | в | Android app: SMS → laptop over Wi-Fi, QR scanner, QS tile, permission checklist, `otp phone setup/update/check` | done |
 | г | App notifications (Viber etc.), source list with checkboxes, optional dismissal from the shade | done |
-| ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | built, testing on the phone |
-| д | macOS preparation: platform layer for clipboard/popup/autostart | |
+| ґ | ntfy.sh relay (fallback only when direct LAN fails), still end-to-end encrypted | done |
+| д | macOS preparation: platform layer for clipboard/popup/autostart | next |
 | — | Final README: install, pairing, modes, pause, removal | |
 
 ## Key decisions (and why)
@@ -74,7 +74,8 @@ automatically on their laptop(s). Not a product; built for the owner's own devic
   carries `relay` so the phone uses the same server (phones paired earlier default to
   ntfy.sh). Phone switch: Home → "Away from home → Use the relay" (default on). Pairing
   still needs the same Wi-Fi. Verified against the real ntfy.sh from the laptop (publish
-  0.3 s, received).
+  0.3 s, received) and on the phone (2026-12-29): with Wi-Fi off, the test code and an SMS
+  code arrived via the relay; with Wi-Fi on, directly.
 - **Android targetSdk 36** (stage в): Android 17 delays all SMS OTPs by 3 h only for apps
   targeting 37; WebOTP/SMS-Retriever-format SMS are delayed for everyone → fall back to reading
   the default SMS app's notification. Hidden OTPs in notifications (Android 15+) need
